@@ -14,6 +14,7 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/image-web}"
+if [ -n "${PORT:-}" ]; then PORT_EXPLICIT=1; fi
 PORT="${PORT:-8000}"
 HOST="${HOST:-0.0.0.0}"
 SERVICE_NAME="${SERVICE_NAME:-image-web}"
@@ -32,9 +33,9 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --db-password) DB_PASSWORD="$2"; shift 2 ;;
-    --admin-password) ADMIN_PASSWORD="$2"; shift 2 ;;
-    --admin-email) ADMIN_EMAIL="$2"; shift 2 ;;
-    --port) PORT="$2"; shift 2 ;;
+    --admin-password) ADMIN_PASSWORD="$2"; ADMIN_PASSWORD_EXPLICIT=1; shift 2 ;;
+    --admin-email) ADMIN_EMAIL="$2"; ADMIN_EMAIL_EXPLICIT=1; shift 2 ;;
+    --port) PORT="$2"; PORT_EXPLICIT=1; shift 2 ;;
     --dir) APP_DIR="$2"; shift 2 ;;
     -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "未知参数：$1" >&2; exit 1 ;;
@@ -92,8 +93,17 @@ fi
 # ---------------------------------------------------------------------------
 # 3. 数据库与角色
 # ---------------------------------------------------------------------------
-if [ -z "$DB_PASSWORD" ]; then
+# 重装时以已有配置为准：从 IMAGE_WEB_DATABASE_URL 解析出口令，避免把在用库的口令改掉
+if [ -n "$DB_PASSWORD" ]; then
+  DB_PASSWORD_SOURCE="explicit"
+elif [ -f "$ENV_FILE" ] && \
+     DB_PASSWORD="$(sed -n 's#^IMAGE_WEB_DATABASE_URL=postgresql://[^:]*:\([^@]*\)@.*#\1#p' "$ENV_FILE" | head -1)" && \
+     [ -n "$DB_PASSWORD" ]; then
+  DB_PASSWORD_SOURCE="reused"
+  log "沿用已有配置中的数据库口令"
+else
   DB_PASSWORD="$(head -c 18 /dev/urandom | base64 | tr -d '/+=' | head -c 24)"
+  DB_PASSWORD_SOURCE="generated"
   log "未指定数据库口令，已随机生成（写入 $ENV_FILE）"
 fi
 
@@ -105,13 +115,39 @@ as_postgres() {
   fi
 }
 
+# SQL 走标准输入，避免口令出现在进程命令行（ps）里
+psql_stdin() {
+  as_postgres psql -v ON_ERROR_STOP=1 -q -f -
+}
+
+alter_role_password() {
+  psql_stdin <<SQL
+ALTER ROLE "${DB_USER}" WITH LOGIN PASSWORD '${DB_PASSWORD}';
+SQL
+}
+
+create_role() {
+  psql_stdin <<SQL
+CREATE ROLE "${DB_USER}" LOGIN PASSWORD '${DB_PASSWORD}';
+SQL
+}
+
 log "创建数据库角色与库"
-as_postgres psql -v ON_ERROR_STOP=1 -tAc \
-  "SELECT 1 FROM pg_roles WHERE rolname='${DB_USER}'" | grep -q 1 || \
-  as_postgres psql -v ON_ERROR_STOP=1 -c \
-    "CREATE ROLE \"${DB_USER}\" LOGIN PASSWORD '${DB_PASSWORD}'"
-as_postgres psql -v ON_ERROR_STOP=1 -c \
-  "ALTER ROLE \"${DB_USER}\" WITH LOGIN PASSWORD '${DB_PASSWORD}'" >/dev/null
+if as_postgres psql -v ON_ERROR_STOP=1 -tAc \
+     "SELECT 1 FROM pg_roles WHERE rolname='${DB_USER}'" | grep -q 1; then
+  case "$DB_PASSWORD_SOURCE" in
+    reused)
+      log "角色 ${DB_USER} 已存在，保留原口令" ;;
+    generated)
+      alter_role_password
+      log "已为已存在的角色 ${DB_USER} 设置新口令" ;;
+    explicit)
+      alter_role_password
+      log "已按 --db-password 更新角色 ${DB_USER} 的口令" ;;
+  esac
+else
+  create_role
+fi
 as_postgres psql -v ON_ERROR_STOP=1 -tAc \
   "SELECT 1 FROM pg_database WHERE datname='${DB_NAME}'" | grep -q 1 || \
   as_postgres createdb -O "${DB_USER}" "${DB_NAME}"
@@ -143,10 +179,23 @@ chown -R "$APP_USER:$APP_USER" "$APP_DIR/.venv"
 # ---------------------------------------------------------------------------
 mkdir -p "$ENV_DIR"
 if [ -f "$ENV_FILE" ]; then
-  log "保留已有配置 $ENV_FILE（未覆盖）"
+  log "保留已有配置 $ENV_FILE"
   EXISTING_DB_URL="$(grep -E '^IMAGE_WEB_DATABASE_URL=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
   [ -n "$EXISTING_DB_URL" ] && DB_URL="$EXISTING_DB_URL" || \
     DB_URL="postgresql://${DB_USER}:${DB_PASSWORD}@127.0.0.1:5432/${DB_NAME}"
+  # 显式传入的 --port / --admin-* 应当覆盖旧值，否则重装时改了参数却不生效
+  if [ -n "${PORT_EXPLICIT:-}" ] || [ -n "${ADMIN_EMAIL_EXPLICIT:-}" ] || [ -n "${ADMIN_PASSWORD_EXPLICIT:-}" ]; then
+    sed -i \
+      -e "s#^IMAGE_WEB_PORT=.*#IMAGE_WEB_PORT=${PORT}#" \
+      -e "s#^IMAGE_WEB_DATABASE_URL=.*#IMAGE_WEB_DATABASE_URL=${DB_URL}#" \
+      "$ENV_FILE"
+    [ -n "${ADMIN_EMAIL_EXPLICIT:-}" ] && \
+      sed -i "s#^IMAGE_WEB_ADMIN_EMAIL=.*#IMAGE_WEB_ADMIN_EMAIL=${ADMIN_EMAIL}#" "$ENV_FILE"
+    [ -n "${ADMIN_PASSWORD_EXPLICIT:-}" ] && \
+      sed -i "s#^IMAGE_WEB_ADMIN_PASSWORD=.*#IMAGE_WEB_ADMIN_PASSWORD=${ADMIN_PASSWORD}#" "$ENV_FILE"
+    chmod 640 "$ENV_FILE"
+    log "已按命令行参数更新 $ENV_FILE 中的对应项"
+  fi
 else
   log "写入配置 $ENV_FILE"
   if [ -z "$ADMIN_PASSWORD" ]; then
@@ -225,9 +274,11 @@ systemctl restart "$SERVICE_NAME"
 # 7. 健康检查（失败时回滚单元文件，避免破坏既有部署）
 # ---------------------------------------------------------------------------
 log "等待服务就绪"
+EFFECTIVE_PORT="$(sed -n 's/^IMAGE_WEB_PORT=//p' "$ENV_FILE" 2>/dev/null | head -1)"
+EFFECTIVE_PORT="${EFFECTIVE_PORT:-$PORT}"
 READY=0
 for _ in $(seq 1 60); do
-  if curl -fsS "http://127.0.0.1:${PORT}/healthz" >/dev/null 2>&1; then READY=1; break; fi
+  if curl -fsS "http://127.0.0.1:${EFFECTIVE_PORT}/healthz" >/dev/null 2>&1; then READY=1; break; fi
   sleep 1
 done
 if [ "$READY" != "1" ]; then
