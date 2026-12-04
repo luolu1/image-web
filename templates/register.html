@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}注册 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <section class="card auth-card">
+    <div class="auth-head">
+      <span class="brand-mark large" aria-hidden="true">◉</span>
+      <h1>注册账号</h1>
+      <p>注册后即可上传和下载操作系统镜像</p>
+    </div>
+    <form method="post" action="/register" class="stack">
+      {{ ui.csrf(csrf_token) }}
+      <label class="field">
+        <span>姓名 <em>*</em></span>
+        <input type="text" name="name" value="{{ form.name or '' }}" required maxlength="60">
+      </label>
+      <label class="field">
+        <span>部门 <em>*</em></span>
+        <input type="text" name="department" value="{{ form.department or '' }}" required maxlength="80">
+      </label>
+      <label class="field">
+        <span>邮箱 <em>*</em></span>
+        <input type="email" name="email" value="{{ form.email or '' }}" required autocomplete="username">
+      </label>
+      <label class="field">
+        <span>密码 <em>*</em></span>
+        <input type="password" name="password" required minlength="8" autocomplete="new-password">
+        <small>至少 8 位</small>
+      </label>
+      <label class="field">
+        <span>确认密码 <em>*</em></span>
+        <input type="password" name="password_confirm" required minlength="8" autocomplete="new-password">
+      </label>
+      <button type="submit" class="btn btn-primary btn-block">注册并登录</button>
+    </form>
+    <p class="auth-foot">已有账号？<a href="/login">返回登录</a></p>
+  </section>
+</div>
+{% endblock %}

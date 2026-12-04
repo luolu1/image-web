@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}用户管理 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>用户管理</h1>
+    <p class="muted">共 {{ pagination.total }} 个用户</p>
+  </div>
+  <a href="/admin/users/new" class="btn btn-primary">新建用户</a>
+</div>
+
+{{ ui.admin_nav(current_path) }}
+
+<form method="get" action="/admin/users" class="toolbar">
+  <input type="search" name="q" value="{{ q }}" placeholder="按姓名、邮箱、部门搜索" aria-label="搜索用户">
+  <button type="submit" class="btn">搜索</button>
+  {% if q %}<a href="/admin/users" class="btn btn-ghost">重置</a>{% endif %}
+</form>
+
+<div class="table-wrap">
+  <table class="data-table">
+    <colgroup>
+      <col style="width: 12%"><col style="width: 14%"><col style="width: 22%">
+      <col style="width: 9%"><col style="width: 8%"><col style="width: 6%">
+      <col style="width: 9%"><col style="width: 11%"><col style="width: 9%">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>姓名</th>
+        <th>部门</th>
+        <th>邮箱</th>
+        <th>角色</th>
+        <th>状态</th>
+        <th class="num">镜像</th>
+        <th class="num">占用</th>
+        <th>注册时间</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in users %}
+      <tr class="{{ 'row-muted' if not row.is_active else '' }}">
+        <td>
+          <span class="cell-main" title="{{ row.name }}">{{ row.name }}</span>
+          {% if row.id == user.id %}<span class="cell-sub">当前账号</span>{% endif %}
+        </td>
+        <td><span class="cell-main" title="{{ row.department or '' }}">{{ row.department or '—' }}</span></td>
+        <td><span class="cell-main" title="{{ row.email }}">{{ row.email }}</span></td>
+        <td><span class="badge {{ 'badge-admin' if row.role == 'admin' else 'badge-user' }}">{{ '管理员' if row.role == 'admin' else '普通用户' }}</span></td>
+        <td>{% if row.is_active %}<span class="dot dot-on"></span>启用{% else %}<span class="dot dot-off"></span>停用{% endif %}</td>
+        <td class="num">{{ row.image_count }}</td>
+        <td class="num">{{ row.total_bytes | human_size }}</td>
+        <td class="nowrap">{{ row.created_at | date }}</td>
+        <td class="actions"><a class="btn btn-sm" href="/admin/users/{{ row.id }}/edit">编辑</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ ui.pager(pagination, base_qs, '/admin/users') }}
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}概览 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>概览</h1>
+    <p class="muted">全站镜像概况与最近动态</p>
+  </div>
+  <div class="head-actions">
+    <a href="/images" class="btn btn-sm btn-ghost">镜像库</a>
+    <a href="/images/upload" class="btn btn-sm btn-primary">上传镜像</a>
+  </div>
+</div>
+
+<div class="stat-grid">
+  <div class="stat">
+    <span class="stat-value" title="{{ images_total }}">{{ images_total }}</span>
+    <span class="stat-label">镜像总数</span>
+    <span class="stat-hint">全站可下载镜像</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ bytes_total }}">{{ bytes_total | human_size }}</span>
+    <span class="stat-label">镜像总容量</span>
+    <span class="stat-hint">全部文件合计</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ downloads_total }}">{{ downloads_total }}</span>
+    <span class="stat-label">累计下载</span>
+    <span class="stat-hint">所有镜像下载次数</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ uploader_total }}">{{ uploader_total }}</span>
+    <span class="stat-label">贡献者</span>
+    <span class="stat-hint">上传过镜像的用户</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ stats.image_count }}">{{ stats.image_count }}</span>
+    <span class="stat-label">我上传的</span>
+    <span class="stat-hint">占用 {{ stats.total_bytes | human_size }}</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ stats.downloads }}">{{ stats.downloads }}</span>
+    <span class="stat-label">我的下载量</span>
+    <span class="stat-hint">我上传镜像被下载</span>
+  </div>
+</div>
+
+<div class="chart-grid chart-grid-2">
+  {{ ui.donut(chart_os, '操作系统类型', '按镜像数') }}
+  {{ ui.donut(chart_dept, '部门上传统计', '按镜像数') }}
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">最近上传</h2>
+      <a href="/images" class="btn btn-sm btn-ghost">查看全部</a>
+    </div>
+    {% if recent %}
+    <ul class="plain-list">
+      {% for img in recent %}
+      <li>
+        <a href="/images/{{ img.id }}" title="{{ img.original_filename }}">{{ img.original_filename }}</a>
+        <div class="muted small" title="{{ img.owner_name }}{% if img.owner_department %} · {{ img.owner_department }}{% endif %} · {{ img.pool_name or '默认存储池' }}">
+          {{ img.owner_name }}{% if img.owner_department %} · {{ img.owner_department }}{% endif %} · {{ img.pool_name or '默认存储池' }} · {{ img.uploaded_at | dt }} · {{ img.size_bytes | human_size }}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">还没有上传记录。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">我上传的镜像</h2>
+      <a href="/images/upload" class="btn btn-sm btn-ghost">上传</a>
+    </div>
+    {% if mine %}
+    <ul class="plain-list">
+      {% for img in mine %}
+      <li>
+        <a href="/images/{{ img.id }}" title="{{ img.original_filename }}">{{ img.original_filename }}</a>
+        <div class="muted small">{{ img.os_name or '未填写系统' }} · {{ img.size_bytes | human_size }} · {{ img.uploaded_at | dt }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">你还没有上传过镜像。</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

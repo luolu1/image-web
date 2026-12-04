@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}存储池 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>存储池</h1>
+    <p class="muted">镜像文件的物理存放路径，可按池分配上传与统计</p>
+  </div>
+  <a href="/admin" class="btn btn-ghost">返回概览</a>
+</div>
+
+{{ ui.admin_nav(current_path) }}
+
+<div class="table-wrap">
+  <table class="data-table">
+    <colgroup>
+      <col style="width: 14%"><col style="width: 30%"><col style="width: 7%">
+      <col style="width: 9%"><col style="width: 8%"><col style="width: 20%"><col style="width: 12%">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>名称</th>
+        <th>存储路径</th>
+        <th class="num">镜像</th>
+        <th class="num">占用</th>
+        <th>状态</th>
+        <th>磁盘使用</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in pools_overview %}
+      <tr class="{{ 'row-muted' if not item.pool.is_active else '' }}" data-pool-id="{{ item.pool.id }}"
+          data-default="{{ '1' if item.pool.is_default else '0' }}" data-images="{{ item.image_count }}">
+        <td>
+          <span class="cell-main" title="{{ item.pool.name }}">{{ item.pool.name }}</span>
+          {% if item.pool.is_default %}<span class="cell-sub">默认存储池</span>{% endif %}
+        </td>
+        <td>
+          <span class="mono-cell" title="{{ item.pool.path }}">{{ item.pool.path }}</span>
+          {% if not item.exists %}<span class="cell-sub">目录不存在，保存时会自动创建</span>{% endif %}
+        </td>
+        <td class="num">{{ item.image_count }}</td>
+        <td class="num">{{ item.image_bytes | human_size }}</td>
+        <td>
+          {% if item.pool.is_active %}<span class="dot dot-on"></span>启用{% else %}<span class="dot dot-off"></span>停用{% endif %}
+        </td>
+        <td>
+          <div class="usage">
+            <div class="usage-bar">
+              <div class="usage-fill {{ 'err' if item.fill_pct >= 90 else ('warn' if item.fill_pct >= 75 else '') }}"
+                   style="width: {{ '%.1f' | format(item.fill_pct) }}%"></div>
+            </div>
+            <span class="usage-text" title="剩余 {{ item.disk_free }} 字节">
+              剩余 {{ item.disk_free | human_size }} / 共 {{ item.disk_total | human_size }}
+            </span>
+          </div>
+        </td>
+        <td class="actions">
+          {% if not item.pool.is_default %}
+          <form method="post" action="/admin/storage/pools/{{ item.pool.id }}/default" class="inline-form">
+            {{ ui.csrf(csrf_token) }}
+            <button type="submit" class="btn btn-sm btn-ghost">设为默认</button>
+          </form>
+          {% endif %}
+          <form method="post" action="/admin/storage/pools/{{ item.pool.id }}/delete" class="inline-form"
+                data-confirm="确定删除存储池 {{ item.pool.name }}？">
+            {{ ui.csrf(csrf_token) }}
+            <button type="submit" class="btn btn-sm btn-danger" {{ 'disabled' if item.pool.is_default or item.image_count }}>删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="grid-2" style="margin-top: 16px">
+  <section class="card">
+    <h2 class="card-title">新增存储池</h2>
+    <form method="post" action="/admin/storage/pools" class="stack">
+      {{ ui.csrf(csrf_token) }}
+      <label class="field">
+        <span>名称</span>
+        <input type="text" name="name" value="{{ form.name or '' }}" maxlength="60" placeholder="例如：高速盘">
+      </label>
+      <label class="field">
+        <span>存储路径 <em>*</em></span>
+        <input type="text" name="path" value="{{ form.path or '' }}" required placeholder="/mnt/images2">
+        <small>必须是服务器上的绝对路径；目录不存在时会自动创建。</small>
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">新增存储池</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">修改存储池</h2>
+    {% for item in pools_overview %}
+    <form method="post" action="/admin/storage/pools/{{ item.pool.id }}" class="stack"
+          style="margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border-soft)">
+      {{ ui.csrf(csrf_token) }}
+      <div class="form-grid">
+        <label class="field">
+          <span>名称</span>
+          <input type="text" name="name" value="{{ item.pool.name }}" maxlength="60">
+        </label>
+        <div class="field">
+          <span>存储路径</span>
+          <span class="mono-cell readonly-value" title="{{ item.pool.path }}">{{ item.pool.path }}</span>
+          <small>存储路径创建后不可修改。如需更换位置，请新建存储池并把该池设为默认。</small>
+        </div>
+      </div>
+      <label class="field checkbox-field">
+        <input type="checkbox" name="is_active" {{ 'checked' if item.pool.is_active }} {{ 'disabled' if item.pool.is_default }}>
+        <span>启用该存储池{% if item.pool.is_default %}（默认池必须启用）{% endif %}</span>
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-sm">保存 #{{ item.pool.id }}</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="muted">还没有存储池。</p>
+    {% endfor %}
+  </section>
+</div>
+
+<div class="notice warn" style="margin-top: 16px">
+  新增存储池后，请确保 systemd 服务对该目录可写。若服务使用 <code>ProtectSystem=strict</code>，
+  需把新路径加入 <code>ReadWritePaths</code> 并执行 <code>systemctl daemon-reload &amp;&amp; systemctl restart image-web</code>。
+</div>
+{% endblock %}

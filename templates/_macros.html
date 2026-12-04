@@ -1,0 +1,117 @@
+{% macro csrf(csrf_token) -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{%- endmacro %}
+
+{% macro pager(pagination, base_qs, path) -%}
+{% if pagination.pages > 1 %}
+<nav class="pager" aria-label="分页">
+  {% if pagination.has_prev %}
+    <a class="pager-link" href="{{ path }}?{{ base_qs }}{% if base_qs %}&{% endif %}page={{ pagination.page - 1 }}">上一页</a>
+  {% else %}
+    <span class="pager-link disabled">上一页</span>
+  {% endif %}
+  <span class="pager-info">第 {{ pagination.page }} / {{ pagination.pages }} 页 · 共 {{ pagination.total }} 条</span>
+  {% if pagination.has_next %}
+    <a class="pager-link" href="{{ path }}?{{ base_qs }}{% if base_qs %}&{% endif %}page={{ pagination.page + 1 }}">下一页</a>
+  {% else %}
+    <span class="pager-link disabled">下一页</span>
+  {% endif %}
+</nav>
+{% elif pagination.total %}
+<p class="pager-info solo">共 {{ pagination.total }} 条</p>
+{% endif %}
+{%- endmacro %}
+
+{% macro flash_messages(flashes) -%}
+{% if flashes %}
+<div class="flashes" role="status">
+  {% for level, message in flashes %}
+    <div class="flash flash-{{ level }}">{{ message }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro admin_nav(current_path) -%}
+<nav class="admin-nav" aria-label="后台导航">
+  <a href="/admin" class="{{ 'active' if current_path == '/admin' else '' }}">概览</a>
+  <a href="/admin/images" class="{{ 'active' if current_path.startswith('/admin/images') else '' }}">镜像管理</a>
+  <a href="/admin/users" class="{{ 'active' if current_path.startswith('/admin/users') else '' }}">用户管理</a>
+  <a href="/admin/storage" class="{{ 'active' if current_path.startswith('/admin/storage') else '' }}">存储池</a>
+</nav>
+{%- endmacro %}
+
+{% macro multiselect(name, label, items, selected, all_label) -%}
+{%- set ns = namespace(labels=[]) -%}
+{%- for item in items -%}
+{%- if item.value in selected -%}{%- set ns.labels = ns.labels + [item.label] -%}{%- endif -%}
+{%- endfor -%}
+<details class="ms{{ ' has-value' if ns.labels else '' }}" data-ms data-ms-name="{{ name }}" data-ms-all-label="{{ all_label }}">
+  <summary class="ms-trigger">
+    <span class="ms-label">{{ label }}</span>
+    <span class="ms-value" data-ms-value>
+      {%- if ns.labels | length == 1 -%}{{ ns.labels[0] }}
+      {%- elif ns.labels | length > 1 -%}{{ ns.labels[0] }} 等 {{ ns.labels | length }} 项
+      {%- else -%}{{ all_label }}{%- endif -%}
+    </span>
+    <span class="ms-caret" aria-hidden="true"></span>
+  </summary>
+  <div class="ms-menu">
+    <button type="button" class="ms-all" data-ms-all>{{ all_label }}</button>
+    {% for item in items %}
+    <label class="ms-opt">
+      <input type="checkbox" name="{{ name }}" value="{{ item.value }}"
+             {{ 'checked' if item.value in selected else '' }}>
+      <span class="ms-tick" aria-hidden="true">✓</span>
+      <span class="ms-text">{{ item.label }}</span>
+    </label>
+    {% else %}
+    <p class="ms-empty">{{ all_label }}</p>
+    {% endfor %}
+  </div>
+</details>
+{%- endmacro %}
+
+{% macro donut(chart, title, subtitle='') -%}
+<section class="card chart-card">
+  <div class="card-head">
+    <h2 class="card-title">{{ title }}</h2>
+    {% if subtitle %}<span class="muted small">{{ subtitle }}</span>{% endif %}
+  </div>
+  {% if chart.empty %}
+  <p class="chart-empty">暂无数据</p>
+  {% else %}
+  <div class="chart-body">
+    <div class="donut">
+      <svg viewBox="0 0 {{ chart.viewbox }} {{ chart.viewbox }}" role="img"
+           aria-label="{{ title }}：{% for seg in chart.segments %}{{ seg.label }} {{ seg.percent_display }}{% if not loop.last %}，{% endif %}{% endfor %}">
+        <circle class="donut-ring" cx="{{ chart.center }}" cy="{{ chart.center }}" r="{{ chart.radius }}"
+                stroke-width="{{ chart.stroke }}"></circle>
+        <g transform="rotate(-90 {{ chart.center }} {{ chart.center }})">
+          {% for seg in chart.segments %}
+          <circle class="donut-seg" cx="{{ chart.center }}" cy="{{ chart.center }}" r="{{ chart.radius }}"
+                  stroke="{{ seg.color }}" stroke-width="{{ chart.stroke }}"
+                  stroke-dasharray="{{ seg.dash }} {{ seg.gap }}"
+                  stroke-dashoffset="{{ seg.offset }}"><title>{{ seg.label }}：{{ seg.display }}（{{ seg.percent_display }}）</title></circle>
+          {% endfor %}
+        </g>
+      </svg>
+      <div class="donut-center">
+        <strong title="{{ chart.total_display }}">{{ chart.total_display }}</strong>
+        <span>{{ chart.center_label }}</span>
+      </div>
+    </div>
+    <ul class="donut-legend">
+      {% for seg in chart.segments %}
+      <li>
+        <span class="swatch" style="background: {{ seg.color }}"></span>
+        <span class="name" title="{{ seg.label }}">{{ seg.label }}</span>
+        <span class="val">{{ seg.display }}</span>
+        <span class="pct">{{ seg.percent_display }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</section>
+{%- endmacro %}

@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-imageweb}
+      POSTGRES_USER: ${POSTGRES_USER:-imageweb}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-imageweb_dev_pw}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build: .
+    image: image-web:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      IMAGE_WEB_DATABASE_URL: postgresql://${POSTGRES_USER:-imageweb}:${POSTGRES_PASSWORD:-imageweb_dev_pw}@db:5432/${POSTGRES_DB:-imageweb}
+      IMAGE_WEB_DATA_DIR: /data
+      IMAGE_WEB_HOST: 0.0.0.0
+      IMAGE_WEB_PORT: "8000"
+      IMAGE_WEB_SECRET_KEY: ${IMAGE_WEB_SECRET_KEY:-}
+      IMAGE_WEB_ADMIN_EMAIL: ${IMAGE_WEB_ADMIN_EMAIL:-admin@example.com}
+      IMAGE_WEB_ADMIN_PASSWORD: ${IMAGE_WEB_ADMIN_PASSWORD:-ChangeMe123!}
+      IMAGE_WEB_ADMIN_NAME: ${IMAGE_WEB_ADMIN_NAME:-系统管理员}
+      IMAGE_WEB_ADMIN_DEPARTMENT: ${IMAGE_WEB_ADMIN_DEPARTMENT:-信息中心}
+      IMAGE_WEB_MAX_UPLOAD_BYTES: ${IMAGE_WEB_MAX_UPLOAD_BYTES:-21474836480}
+      IMAGE_WEB_DISPLAY_TZ: ${IMAGE_WEB_DISPLAY_TZ:-Asia/Shanghai}
+      IMAGE_WEB_COOKIE_SECURE: ${IMAGE_WEB_COOKIE_SECURE:-false}
+    ports:
+      - "${IMAGE_WEB_PORT:-8000}:8000"
+    volumes:
+      - data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+volumes:
+  db-data:
+  data:

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}个人设置 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>个人设置</h1>
+    <p class="muted">当前身份：{{ '管理员' if user.is_admin else '普通用户' }}</p>
+  </div>
+</div>
+
+{% if force and user.must_change_password %}
+<div class="flash flash-warn">首次登录或密码已被重置，请先修改密码后再继续使用。</div>
+{% endif %}
+
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card-title">基本信息</h2>
+    <form method="post" action="/account" class="stack">
+      {{ ui.csrf(csrf_token) }}
+      <label class="field">
+        <span>姓名 <em>*</em></span>
+        <input type="text" name="name" value="{{ user.name }}" required maxlength="60">
+      </label>
+      <label class="field">
+        <span>部门</span>
+        <input type="text" name="department" value="{{ user.department }}" maxlength="80">
+      </label>
+      <label class="field">
+        <span>邮箱 <em>*</em></span>
+        <input type="email" name="email" value="{{ user.email }}" required>
+      </label>
+      <button type="submit" class="btn btn-primary">保存资料</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">修改密码</h2>
+    <form method="post" action="/account/password" class="stack">
+      {{ ui.csrf(csrf_token) }}
+      <label class="field">
+        <span>当前密码 <em>*</em></span>
+        <input type="password" name="current_password" required autocomplete="current-password">
+      </label>
+      <label class="field">
+        <span>新密码 <em>*</em></span>
+        <input type="password" name="new_password" required minlength="8" autocomplete="new-password">
+      </label>
+      <label class="field">
+        <span>确认新密码 <em>*</em></span>
+        <input type="password" name="new_password_confirm" required minlength="8" autocomplete="new-password">
+      </label>
+      <button type="submit" class="btn btn-primary">更新密码</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <h2 class="card-title">我的上传统计</h2>
+  <div class="stat-row">
+    <div class="stat"><span class="stat-value">{{ stats.image_count }}</span><span class="stat-label">镜像数量</span></div>
+    <div class="stat"><span class="stat-value">{{ stats.total_bytes | human_size }}</span><span class="stat-label">占用空间</span></div>
+    <div class="stat"><span class="stat-value">{{ stats.downloads }}</span><span class="stat-label">累计下载</span></div>
+  </div>
+</section>
+{% endblock %}

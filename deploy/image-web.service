@@ -1,0 +1,42 @@
+[Unit]
+Description=Image Web - 操作系统镜像托管平台
+Documentation=file:/mnt/image-web/README.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=imageweb
+Group=imageweb
+WorkingDirectory=/mnt/image-web
+
+# 配置文件（KEY=VALUE），环境变量优先级更高。
+# 若文件不存在，服务仍可启动并使用内置默认值。
+EnvironmentFile=-/etc/image-web/image-web.env
+
+ExecStart=/mnt/image-web/.venv/bin/python -m app.serve
+ExecReload=/bin/kill -HUP $MAINPID
+
+# 日志统一交给 journald（journalctl -u image-web）
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=image-web
+
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+KillSignal=SIGINT
+
+# 安全加固：系统目录只读，数据目录与自定义存储池可写
+# 使用 full 而非 strict，便于后台新增任意路径的存储池；
+# 若只想允许固定目录，可改回 strict 并把每个池路径加入 ReadWritePaths。
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/mnt/image-web/data
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

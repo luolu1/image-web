@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}管理后台 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>管理后台</h1>
+    <p class="muted">平台总览 · 存储与镜像使用情况</p>
+  </div>
+  <div class="head-actions">
+    <a href="/admin/storage" class="btn btn-sm">存储池设置</a>
+    <a href="/admin/images" class="btn btn-sm btn-ghost">全部镜像</a>
+  </div>
+</div>
+
+{{ ui.admin_nav(current_path) }}
+
+<div class="stat-grid">
+  <div class="stat">
+    <span class="stat-value" title="{{ images_total }}">{{ images_total }}</span>
+    <span class="stat-label">镜像总数</span>
+    <span class="stat-hint">占用 {{ bytes_total | human_size }}</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ bytes_total }}">{{ bytes_total | human_size }}</span>
+    <span class="stat-label">镜像总容量</span>
+    <span class="stat-hint">全部镜像文件合计</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ downloads_total }}">{{ downloads_total }}</span>
+    <span class="stat-label">累计下载</span>
+    <span class="stat-hint">所有镜像下载次数</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ users_total }}">{{ users_total }}</span>
+    <span class="stat-label">用户总数</span>
+    <span class="stat-hint">{{ users_active }} 启用 · {{ admins }} 管理员</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ pool_count }}">{{ pool_count }}</span>
+    <span class="stat-label">存储池</span>
+    <span class="stat-hint">镜像分布在不同池</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value" title="{{ pool_disk_free }}">{{ pool_disk_free | human_size }}</span>
+    <span class="stat-label">磁盘剩余</span>
+    <span class="stat-hint">总容量 {{ pool_disk_total | human_size }}</span>
+  </div>
+</div>
+
+<div class="chart-grid">
+  {{ ui.donut(chart_upload, '镜像上传统计', '按部门') }}
+  {{ ui.donut(chart_download, '镜像下载统计', 'Top 6') }}
+  {{ ui.donut(chart_os, '操作系统类型', '按镜像数') }}
+  {{ ui.donut(chart_pool, '存储池使用量', '按镜像占用') }}
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">存储池使用量</h2>
+      <a href="/admin/storage" class="btn btn-sm btn-ghost">管理存储池</a>
+    </div>
+    {% if pools_overview %}
+    <table class="data-table compact">
+      <colgroup>
+        <col style="width: 26%"><col style="width: 30%"><col style="width: 12%">
+        <col style="width: 12%"><col style="width: 20%">
+      </colgroup>
+      <thead>
+        <tr><th>存储池</th><th>路径</th><th class="num">镜像</th><th class="num">占用</th><th>磁盘使用</th></tr>
+      </thead>
+      <tbody>
+        {% for item in pools_overview %}
+        <tr>
+          <td>
+            <span class="cell-main" title="{{ item.pool.name }}">{{ item.pool.name }}</span>
+            {% if item.pool.is_default %}<span class="badge badge-ok">默认</span>{% endif %}
+            {% if not item.pool.is_active %}<span class="badge badge-muted">停用</span>{% endif %}
+          </td>
+          <td><span class="mono-cell" title="{{ item.pool.path }}">{{ item.pool.path }}</span></td>
+          <td class="num">{{ item.image_count }}</td>
+          <td class="num">{{ item.image_bytes | human_size }}</td>
+          <td>
+            <div class="usage">
+              <div class="usage-bar">
+                <div class="usage-fill {{ 'err' if item.fill_pct >= 90 else ('warn' if item.fill_pct >= 75 else '') }}"
+                     style="width: {{ '%.1f' | format(item.fill_pct) }}%"></div>
+              </div>
+              <span class="usage-text">剩余 {{ item.disk_free | human_size }} / 共 {{ item.disk_total | human_size }}</span>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">尚未配置存储池。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">最近上传</h2>
+      <a href="/admin/images" class="btn btn-sm btn-ghost">全部镜像</a>
+    </div>
+    {% if recent %}
+    <ul class="plain-list">
+      {% for img in recent %}
+      <li>
+        <a href="/images/{{ img.id }}" title="{{ img.original_filename }}">{{ img.original_filename }}</a>
+        <div class="muted small" title="{{ img.owner_name }}{% if img.owner_department %} · {{ img.owner_department }}{% endif %} · {{ img.pool_name or '默认存储池' }}">
+          {{ img.owner_name }}{% if img.owner_department %} · {{ img.owner_department }}{% endif %} · {{ img.pool_name or '默认存储池' }} · {{ img.uploaded_at | dt }} · {{ img.size_bytes | human_size }}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">还没有上传记录。</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

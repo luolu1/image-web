@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}上传镜像 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>上传镜像</h1>
+    <p class="muted">
+      单文件上限 {{ max_upload_bytes | human_size }}，按 {{ chunk_size | human_size }} 分块传输，
+      支持断点续传；上传过程中自动计算 MD5 与 SHA-256。
+    </p>
+  </div>
+  <a href="/images" class="btn btn-ghost">返回镜像库</a>
+</div>
+
+{% if errors %}
+<div class="flashes" id="upload-errors">
+  {% for message in errors %}<div class="flash flash-error">{{ message }}</div>{% endfor %}
+</div>
+{% else %}
+<div class="flashes" id="upload-errors"></div>
+{% endif %}
+
+<div class="flash flash-info" id="resume-note" hidden></div>
+
+<section class="card">
+  <form id="upload-form" method="post" action="/images/upload" enctype="multipart/form-data" class="stack">
+    {{ ui.csrf(csrf_token) }}
+    <label class="field">
+      <span>镜像文件 <em>*</em></span>
+      <input type="file" name="file" id="file-input" required>
+      <small>建议使用 .iso / .img / .qcow2 / .vmdk / .vhdx 等格式；文件名、大小、MD5 会自动记录。中断后重新选择同一文件即可续传。</small>
+    </label>
+
+    <div class="grid-3">
+      <label class="field">
+        <span>操作系统</span>
+        <input type="text" name="os_name" value="{{ form.os_name or '' }}" maxlength="80" placeholder="例如 Ubuntu">
+      </label>
+      <label class="field">
+        <span>版本</span>
+        <input type="text" name="os_version" value="{{ form.os_version or '' }}" maxlength="80" placeholder="例如 24.04 LTS">
+      </label>
+      <label class="field">
+        <span>架构</span>
+        <input type="text" name="architecture" value="{{ form.architecture or '' }}" maxlength="40" placeholder="例如 x86_64 / arm64">
+      </label>
+    </div>
+
+    {% if pools %}
+    <label class="field">
+      <span>存储池</span>
+      <select name="pool_id" id="pool-select">
+        {% for pool in pools %}
+        <option value="{{ pool.id }}" {{ 'selected' if pool.id == default_pool_id else '' }}>
+          {{ pool.name }}{% if pool.is_default %}（默认）{% endif %} · {{ pool.path }}
+        </option>
+        {% endfor %}
+      </select>
+      <small>镜像文件将保存到所选存储池的目录中。</small>
+    </label>
+    {% endif %}
+
+    <label class="field">
+      <span>备注</span>
+      <textarea name="description" rows="3" maxlength="1000" placeholder="可填写用途、校验说明等">{{ form.description or '' }}</textarea>
+    </label>
+
+    <div class="upload-progress" id="progress-box" hidden>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-meta">
+        <span id="progress-text">准备上传…</span>
+        <span id="progress-percent">0%</span>
+      </div>
+      <div class="progress-meta muted small" id="progress-speed"></div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary" id="submit-btn">开始上传</button>
+      <button type="button" class="btn" id="pause-btn" hidden>暂停</button>
+      <button type="button" class="btn btn-ghost" id="cancel-btn" hidden>取消</button>
+      <span class="muted small">上传期间可暂停，刷新页面后重新选择同一文件可继续。可用空间 {{ free_bytes | human_size }}。</span>
+    </div>
+  </form>
+</section>
+
+<noscript>
+  <div class="flash flash-info">当前浏览器已禁用 JavaScript，将使用整包上传（不支持断点续传）。</div>
+</noscript>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/upload.js" defer></script>
+{% endblock %}

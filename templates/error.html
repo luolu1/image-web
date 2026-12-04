@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="empty error-page">
+  <p class="error-code">{{ status_code }}</p>
+  <p class="error-message">{{ message }}</p>
+  <a href="/images" class="btn btn-primary">返回镜像库</a>
+</div>
+{% endblock %}

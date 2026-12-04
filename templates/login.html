@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}登录 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <section class="card auth-card">
+    <div class="auth-head">
+      <span class="brand-mark large" aria-hidden="true">◉</span>
+      <h1>{{ app_name }}</h1>
+      <p>{{ app_subtitle }}</p>
+    </div>
+    <form method="post" action="/login" class="stack" autocomplete="on">
+      {{ ui.csrf(csrf_token) }}
+      <label class="field">
+        <span>邮箱</span>
+        <input type="email" name="email" value="{{ email }}" required autocomplete="username" autofocus>
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn btn-primary btn-block">登录</button>
+    </form>
+    {% if allow_registration %}
+    <p class="auth-foot">还没有账号？<a href="/register">注册普通用户</a></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

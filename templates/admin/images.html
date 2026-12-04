@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}镜像管理 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>镜像管理</h1>
+    <p class="muted">共 {{ pagination.total }} 个镜像 · 含存储位置与占用</p>
+  </div>
+  <a href="/images/upload" class="btn">上传镜像</a>
+</div>
+
+{{ ui.admin_nav(current_path) }}
+
+<form method="get" action="/admin/images" class="filter-bar" data-autofilter>
+  <div class="filter-main">
+    <input type="search" name="q" value="{{ filters.q }}" placeholder="搜索文件名、MD5、系统、描述、上传人" aria-label="搜索镜像">
+    {{ ui.multiselect('system', '系统', options.systems, selected.system, '全部系统') }}
+    {{ ui.multiselect('arch', '架构', options.archs, selected.arch, '全部架构') }}
+    {{ ui.multiselect('department', '部门', options.departments, selected.department, '全部部门') }}
+    {{ ui.multiselect('pool', '存储池', options.pools, selected.pool, '全部存储池') }}
+    <label class="filter-sort">
+      <select name="sort" aria-label="排序">
+        <option value="new" {{ 'selected' if filters.sort == 'new' else '' }}>最新上传</option>
+        <option value="old" {{ 'selected' if filters.sort == 'old' else '' }}>最早上传</option>
+        <option value="size" {{ 'selected' if filters.sort == 'size' else '' }}>大小（大→小）</option>
+        <option value="downloads" {{ 'selected' if filters.sort == 'downloads' else '' }}>下载最多</option>
+        <option value="name" {{ 'selected' if filters.sort == 'name' else '' }}>文件名（A→Z）</option>
+      </select>
+    </label>
+    {% if active_filter_count %}
+    <a href="/admin/images" class="btn btn-sm btn-ghost">清除 {{ active_filter_count }} 项</a>
+    {% endif %}
+  </div>
+</form>
+
+<div class="table-wrap">
+  <table class="data-table image-table">
+    <colgroup>
+      <col style="width: 16%"><col style="width: 9%"><col style="width: 6%">
+      <col style="width: 7%"><col style="width: 11%"><col style="width: 8%">
+      <col style="width: 6%"><col style="width: 10%"><col style="width: 7%">
+      <col style="width: 8%"><col style="width: 12%">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>镜像文件</th>
+        <th>系统</th>
+        <th>架构</th>
+        <th class="num">大小</th>
+        <th>MD5</th>
+        <th>上传人</th>
+        <th>部门</th>
+        <th>描述</th>
+        <th>存储池</th>
+        <th>上传日期</th>
+        <th class="num">下载</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for img in images %}
+      <tr>
+        <td>
+          <a class="file-link" href="/images/{{ img.id }}" title="{{ img.original_filename }}">{{ img.original_filename }}</a>
+        </td>
+        <td>
+          <span class="cell-main" title="{{ img.os_name }}{% if img.os_version %} {{ img.os_version }}{% endif %}">
+            {%- if img.os_name or img.os_version -%}
+              {{ img.os_name }}{% if img.os_version %} {{ img.os_version }}{% endif %}
+            {%- else -%}—{%- endif -%}
+          </span>
+        </td>
+        <td><span class="cell-main" title="{{ img.architecture }}">{{ img.architecture or '—' }}</span></td>
+        <td class="num nowrap">{{ img.size_bytes | human_size }}</td>
+        <td><span class="mono-cell" title="{{ img.md5 }}" data-copy="{{ img.md5 }}">{{ img.md5 }}</span></td>
+        <td><span class="cell-main" title="{{ img.owner_name }}">{{ img.owner_name }}</span></td>
+        <td><span class="cell-main" title="{{ img.owner_department }}">{{ img.owner_department or '—' }}</span></td>
+        <td><span class="cell-main" title="{{ img.description }}">{{ img.description or '—' }}</span></td>
+        <td><span class="cell-main" title="{{ img.pool_path or '' }}">{{ img.pool_name or '默认存储池' }}</span></td>
+        <td class="nowrap">{{ img.uploaded_at | dt }}</td>
+        <td class="num actions">
+          <a class="btn btn-sm" href="/images/{{ img.id }}/download">下载</a>
+          <form method="post" action="/images/{{ img.id }}/delete" class="inline-form" data-confirm="确定删除镜像 {{ img.original_filename }}？">
+            {{ ui.csrf(csrf_token) }}
+            <button type="submit" class="btn btn-sm btn-danger">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="11" class="table-empty">
+          {%- if active_filter_count -%}
+            没有符合当前筛选条件的镜像。
+          {%- elif q -%}
+            没有找到与“{{ q }}”匹配的镜像。
+          {%- else -%}
+            还没有任何镜像。
+          {%- endif -%}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ ui.pager(pagination, base_qs, '/admin/images') }}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/app.js" defer></script>
+{% endblock %}

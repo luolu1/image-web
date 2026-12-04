@@ -1,0 +1,52 @@
+{% import "_macros.html" as ui %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if show_nav and user %}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/overview">
+      <span class="brand-mark" aria-hidden="true">◉</span>
+      <span>
+        <strong>{{ app_name }}</strong>
+        <small>{{ app_subtitle }}</small>
+      </span>
+    </a>
+    <nav class="mainnav" aria-label="主导航">
+      <a href="/overview" class="{{ 'active' if nav_section == 'overview' else '' }}">概览</a>
+      <a href="/images" class="{{ 'active' if nav_section == 'images' else '' }}">镜像库</a>
+      <a href="/images/upload" class="{{ 'active' if nav_section == 'upload' else '' }}">上传镜像</a>
+      {% if user.is_admin %}
+      <a href="/admin" class="{{ 'active' if nav_section == 'admin' else '' }}">管理后台</a>
+      {% endif %}
+      <a href="/account" class="{{ 'active' if nav_section == 'account' else '' }}">个人设置</a>
+    </nav>
+    <div class="userbox">
+      <span class="userbox-name">{{ user.name }}</span>
+      <span class="badge {{ 'badge-admin' if user.is_admin else 'badge-user' }}">{{ '管理员' if user.is_admin else '普通用户' }}</span>
+      <form method="post" action="/logout" class="inline-form">
+        {{ ui.csrf(csrf_token) }}
+        <button type="submit" class="link-button">退出</button>
+      </form>
+    </div>
+  </div>
+</header>
+{% endif %}
+
+<main class="page {{ 'page-narrow' if not show_nav else '' }}">
+  {{ ui.flash_messages(flashes) }}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <span>{{ app_name }} · {{ app_subtitle }}</span>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>
