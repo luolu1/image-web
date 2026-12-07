@@ -44,10 +44,12 @@ sudo ./deploy/docker-install.sh              # 默认 8000 端口
 sudo ./deploy/docker-install.sh --port 8080  # 自定义端口
 ```
 
-若所在网络对 `docker.io` 不可达，可把应用基础镜像指向内网可达的镜像源：
+若所在网络对 `docker.io` 不可达，可把应用基础镜像与数据库镜像指向内网可达的镜像源：
 
 ```bash
-BASE_IMAGE=ce.imgcloud.qzz.io/library/python:3.13-slim sudo ./deploy/docker-install.sh --port 8080
+BASE_IMAGE=ce.imgcloud.qzz.io/library/python:3.13-slim \
+DB_IMAGE=ce.imgcloud.qzz.io/library/postgres:16-alpine \
+sudo ./deploy/docker-install.sh --port 8080
 ```
 
 常用运维：
@@ -323,6 +325,7 @@ INFO [image_web] 配置来源：配置文件=/etc/image-web/image-web.env 监听
 |---|---|---|
 | `IMAGE_WEB_PORT` | `8000` | 宿主机映射端口 |
 | `BASE_IMAGE` | `python:3.13-slim` | 应用镜像基础镜像；内网/受限网络可设为 `ce.imgcloud.qzz.io/library/python:3.13-slim` 等可达镜像源 |
+| `DB_IMAGE` | `postgres:16-alpine` | 数据库镜像；内网/受限网络可设为 `ce.imgcloud.qzz.io/library/postgres:16-alpine` 等可达镜像源 |
 | `POSTGRES_DB` / `POSTGRES_USER` | `imageweb` | 数据库名与角色 |
 | `POSTGRES_PASSWORD` | 随机生成 | 数据库口令 |
 | `IMAGE_WEB_SECRET_KEY` | 随机生成 | 会话签名密钥 |
