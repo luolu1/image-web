@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-imageweb}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-imageweb_dev_pw}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - ./db-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -41,14 +41,10 @@ services:
     ports:
       - "${IMAGE_WEB_PORT:-8000}:8000"
     volumes:
-      - data:/data
+      - ./data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 25s
-
-volumes:
-  db-data:
-  data:

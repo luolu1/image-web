@@ -57,12 +57,12 @@ sudo ./deploy/docker-install.sh --port 8080
 ```bash
 docker compose -p image-web ps                # 查看状态
 docker compose -p image-web logs -f web       # 跟随日志
-docker compose -p image-web down              # 停止（保留数据卷）
+docker compose -p image-web down              # 停止（数据保留在项目目录 ./data 与 ./db-data）
 docker compose -p image-web up -d --build     # 升级后重建
 ```
 
-数据库与镜像文件分别保存在 Docker 卷 `image-web_db-data` 和 `image-web_data`，
-`down` 不会丢数据；只有 `down -v` 才会连数据一起删除。
+数据库与镜像文件分别保存在项目目录下的 `./db-data`（PostgreSQL）与 `./data`（上传文件、密钥），
+均为普通本地目录，直接拷贝即可迁移备份；`down` 不会删除数据，只有手动删除这两个目录才会丢数据。
 
 ### 方式三：Docker 手动部署
 
@@ -96,7 +96,7 @@ curl -fsS http://127.0.0.1:8000/healthz   # {"status":"ok","database":"up"}
 |---|---|---|
 | 依赖 | 系统 Python 3 + 本机 PostgreSQL | 仅 Docker |
 | 进程管理 | systemd（开机自启、崩溃重启） | Docker restart 策略 |
-| 数据位置 | `APP_DIR/data` 与数据库目录 | Docker 卷 |
+| 数据位置 | `APP_DIR/data` 与数据库目录 | 项目目录下的 `./data` 与 `./db-data` |
 | 升级 | `git pull && sudo ./deploy/install.sh` | `git pull && docker compose up -d --build` |
 | 适用 | 内网物理机/虚拟机 | 已容器化或需隔离环境 |
 
@@ -335,9 +335,9 @@ INFO [image_web] 配置来源：配置文件=/etc/image-web/image-web.env 监听
 | `IMAGE_WEB_DISPLAY_TZ` | `Asia/Shanghai` | 界面时区 |
 | `IMAGE_WEB_COOKIE_SECURE` | `false` | 启用 HTTPS 后设为 `true` |
 
-容器内数据目录固定为 `/data`，映射到 Docker 卷 `image-web_data`；如需用宿主机目录，
-把 `docker-compose.yml` 中 web 服务的 `- data:/data` 改为 `- /srv/image-data:/data` 即可
-（注意宿主机目录需属于 UID 10001）。
+容器内数据目录固定为 `/data`，已映射到项目目录下的 `./data`（应用数据）与
+`./db-data`（PostgreSQL 数据），均为普通本地目录，直接拷贝即可迁移备份，
+无需 `docker volume` 操作。
 
 修改 `.env` 后执行 `docker compose -p image-web up -d` 使配置生效。
 
