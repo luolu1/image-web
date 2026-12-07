@@ -98,6 +98,7 @@ if [ ! -f .env ]; then
 POSTGRES_DB=imageweb
 POSTGRES_USER=imageweb
 POSTGRES_PASSWORD=$(rand)
+BASE_IMAGE=${BASE_IMAGE:-python:3.13-slim}
 IMAGE_WEB_SECRET_KEY=$(head -c 36 /dev/urandom | base64 | tr -d '/+=' | head -c 48)
 IMAGE_WEB_PORT=${PORT}
 IMAGE_WEB_ADMIN_EMAIL=admin@example.com
