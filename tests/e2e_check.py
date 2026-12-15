@@ -221,16 +221,47 @@ def main() -> int:
             "email": "lisi@test.local", "password": "OtherPass123!", "password_confirm": "OtherPass123!",
         })
         check("第二个用户注册", r.status_code == 303, str(r.status_code))
+        r = other.get("/images/upload")
+        r = other.post(
+            "/images/upload",
+            data={"csrf_token": csrf(r.text), "os_name": "Alpine", "os_version": "3.20",
+                  "architecture": "x86_64", "description": "他人镜像"},
+            files={"file": ("other.iso", b"other-user-image", "application/octet-stream")},
+        )
+        check("第二个用户上传自己的镜像", r.status_code == 303, str(r.status_code))
+        other_image_id = int(r.headers.get("location", "/images/0").rsplit("/", 1)[-1])
+        r = user.get("/images")
+        check("普通用户列表包含自己的镜像", "openEuler-24.03-LTS-x86_64.iso" in r.text, "own image missing")
+        check("普通用户列表不含他人镜像", "other.iso" not in r.text, "other image leaked")
+        check("普通用户筛选项不含他人系统", "Alpine" not in r.text, "other system leaked")
+        check("普通用户筛选项不含他人部门", "测试部" not in r.text, "other department leaked")
+        r = user.get("/overview")
+        check("个人概览不含他人镜像", "other.iso" not in r.text, "other image leaked")
+        check("个人概览不含他人姓名", "李四" not in r.text, "other user leaked")
         r = other.get(f"/images/{image_id}")
-        check("他人可查看镜像详情", r.status_code == 200, str(r.status_code))
+        check("他人查看镜像详情被拒绝", r.status_code == 404, str(r.status_code))
         r = other.get(f"/images/{image_id}/download")
-        check("他人可下载", r.status_code == 200, str(r.status_code))
-        r = other.post(f"/images/{image_id}/delete", data={"csrf_token": csrf(other.get(f"/images/{image_id}").text)})
+        check("他人下载被拒绝", r.status_code == 404, str(r.status_code))
+        r = other.post(f"/images/{image_id}/delete", data={"csrf_token": csrf(other.get("/images").text)})
         check("他人不能删除镜像", r.status_code == 403, str(r.status_code))
+        r = other.get(f"/images/{other_image_id}")
+        check("用户可查看自己的详情", r.status_code == 200, str(r.status_code))
+        r = other.get(f"/images/{other_image_id}/download")
+        check("用户可下载自己的镜像", r.status_code == 200 and r.content == b"other-user-image", str(r.status_code))
+
+        r = other.get("/images/upload")
+        r = other.post(
+            "/images/upload",
+            data={"csrf_token": csrf(r.text)},
+            files={"file": ("other-copy.iso", content, "application/octet-stream")},
+        )
+        check("他人上传同 MD5 文件成功", r.status_code == 303, str(r.status_code))
+        r = other.get(r.headers.get("location", "/images"))
+        check("重复提示不泄露他人文件名", "openEuler-24.03-LTS-x86_64.iso" not in r.text, "other filename leaked")
 
         print("\n[管理员治理]")
         r = admin2.get("/admin/images")
-        check("后台镜像管理可用", r.status_code == 200 and "openEuler" in r.text, str(r.status_code))
+        check("后台镜像管理可用", r.status_code == 200 and "openEuler" in r.text and "other.iso" in r.text, str(r.status_code))
         r = admin2.post(f"/images/{image_id}/delete", data={"csrf_token": csrf(r.text)})
         check("管理员删除他人镜像", r.status_code == 303, str(r.status_code))
         r = user.get(f"/images/{image_id}")
