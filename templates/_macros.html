@@ -1,3 +1,11 @@
+{# ---------- 图标（内联 SVG sprite 引用，CSP 友好） ---------- #}
+{% macro icon(name, extra='') -%}
+<svg class="icon {{ extra }}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <use href="#i-{{ name }}"></use>
+</svg>
+{%- endmacro %}
+
 {% macro csrf(csrf_token) -%}
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 {%- endmacro %}
@@ -6,15 +14,19 @@
 {% if pagination.pages > 1 %}
 <nav class="pager" aria-label="分页">
   {% if pagination.has_prev %}
-    <a class="pager-link" href="{{ path }}?{{ base_qs }}{% if base_qs %}&{% endif %}page={{ pagination.page - 1 }}">上一页</a>
+    <a class="pager-link" href="{{ path }}?{{ base_qs }}{% if base_qs %}&{% endif %}page={{ pagination.page - 1 }}">
+      {{ icon('chevron-left') }}上一页
+    </a>
   {% else %}
-    <span class="pager-link disabled">上一页</span>
+    <span class="pager-link disabled">{{ icon('chevron-left') }}上一页</span>
   {% endif %}
-  <span class="pager-info">第 {{ pagination.page }} / {{ pagination.pages }} 页 · 共 {{ pagination.total }} 条</span>
+  <span class="pager-info">第 <b>{{ pagination.page }}</b> / {{ pagination.pages }} 页 · 共 {{ pagination.total }} 条</span>
   {% if pagination.has_next %}
-    <a class="pager-link" href="{{ path }}?{{ base_qs }}{% if base_qs %}&{% endif %}page={{ pagination.page + 1 }}">下一页</a>
+    <a class="pager-link" href="{{ path }}?{{ base_qs }}{% if base_qs %}&{% endif %}page={{ pagination.page + 1 }}">
+      下一页{{ icon('chevron-right') }}
+    </a>
   {% else %}
-    <span class="pager-link disabled">下一页</span>
+    <span class="pager-link disabled">下一页{{ icon('chevron-right') }}</span>
   {% endif %}
 </nav>
 {% elif pagination.total %}
@@ -26,7 +38,15 @@
 {% if flashes %}
 <div class="flashes" role="status">
   {% for level, message in flashes %}
-    <div class="flash flash-{{ level }}">{{ message }}</div>
+    <div class="flash flash-{{ level }}">
+      <span class="flash-icon">
+        {%- if level == 'success' -%}{{ icon('check-circle') }}
+        {%- elif level == 'error' -%}{{ icon('alert-circle') }}
+        {%- elif level == 'warn' -%}{{ icon('alert-triangle') }}
+        {%- else -%}{{ icon('info') }}{%- endif -%}
+      </span>
+      <span class="flash-text">{{ message }}</span>
+    </div>
   {% endfor %}
 </div>
 {% endif %}
@@ -34,10 +54,18 @@
 
 {% macro admin_nav(current_path) -%}
 <nav class="admin-nav" aria-label="后台导航">
-  <a href="/admin" class="{{ 'active' if current_path == '/admin' else '' }}">概览</a>
-  <a href="/admin/images" class="{{ 'active' if current_path.startswith('/admin/images') else '' }}">镜像管理</a>
-  <a href="/admin/users" class="{{ 'active' if current_path.startswith('/admin/users') else '' }}">用户管理</a>
-  <a href="/admin/storage" class="{{ 'active' if current_path.startswith('/admin/storage') else '' }}">存储池</a>
+  <a href="/admin" class="{{ 'active' if current_path == '/admin' else '' }}" {% if current_path == '/admin' %}aria-current="page"{% endif %}>
+    {{ icon('gauge') }}概览
+  </a>
+  <a href="/admin/images" class="{{ 'active' if current_path.startswith('/admin/images') else '' }}" {% if current_path.startswith('/admin/images') %}aria-current="page"{% endif %}>
+    {{ icon('archive') }}镜像管理
+  </a>
+  <a href="/admin/users" class="{{ 'active' if current_path.startswith('/admin/users') else '' }}" {% if current_path.startswith('/admin/users') %}aria-current="page"{% endif %}>
+    {{ icon('users') }}用户管理
+  </a>
+  <a href="/admin/storage" class="{{ 'active' if current_path.startswith('/admin/storage') else '' }}" {% if current_path.startswith('/admin/storage') %}aria-current="page"{% endif %}>
+    {{ icon('database') }}存储池
+  </a>
 </nav>
 {%- endmacro %}
 
@@ -62,7 +90,7 @@
     <label class="ms-opt">
       <input type="checkbox" name="{{ name }}" value="{{ item.value }}"
              {{ 'checked' if item.value in selected else '' }}>
-      <span class="ms-tick" aria-hidden="true">✓</span>
+      <span class="ms-tick" aria-hidden="true">{{ icon('check') }}</span>
       <span class="ms-text">{{ item.label }}</span>
     </label>
     {% else %}
@@ -79,7 +107,10 @@
     {% if subtitle %}<span class="muted small">{{ subtitle }}</span>{% endif %}
   </div>
   {% if chart.empty %}
-  <p class="chart-empty">暂无数据</p>
+  <div class="chart-empty">
+    {{ icon('pie') }}
+    <span>暂无数据</span>
+  </div>
   {% else %}
   <div class="chart-body">
     <div class="donut">
@@ -114,4 +145,16 @@
   </div>
   {% endif %}
 </section>
+{%- endmacro %}
+
+{# 统计卡：label/value/hint + 可选图标与色调 #}
+{% macro stat(label, value, hint='', icon_name='', tone='') -%}
+<div class="stat{{ ' stat-' ~ tone if tone else '' }}">
+  <div class="stat-top">
+    <span class="stat-label">{{ label }}</span>
+    {% if icon_name %}<span class="stat-icon">{{ icon(icon_name) }}</span>{% endif %}
+  </div>
+  <span class="stat-value" title="{{ value }}">{{ value }}</span>
+  {% if hint %}<span class="stat-hint">{{ hint }}</span>{% endif %}
+</div>
 {%- endmacro %}

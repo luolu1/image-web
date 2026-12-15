@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}{{ status_code }} · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="empty error-page">
+  <span class="error-icon">{{ ui.icon('alert-triangle') }}</span>
   <p class="error-code">{{ status_code }}</p>
   <p class="error-message">{{ message }}</p>
-  <a href="/images" class="btn btn-primary">返回镜像库</a>
+  <a href="/images" class="btn btn-primary">{{ ui.icon('arrow-left') }}返回镜像库</a>
 </div>
 {% endblock %}

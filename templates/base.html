@@ -3,36 +3,99 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e1116">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="{{ 'auth-body' if not show_nav else 'app-body' }}">
+
+{# 内联 SVG sprite：所有图标共用，无外部字体 / 图片 #}
+<svg class="svg-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M12 13.2l4-4"/><path d="M20.5 18a9 9 0 1 0-17 0"/><circle cx="12" cy="13.2" r="1.6"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4.5" rx="1.2"/><path d="M5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V8.5"/><path d="M10 12.5h4"/></symbol>
+  <symbol id="i-cloud-upload" viewBox="0 0 24 24"><path d="M12 13v8"/><path d="M4 14.9A7 7 0 1 1 15.71 8H17.5a4.5 4.5 0 0 1 2.5 8.24"/><path d="M8 17l4-4 4 4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9.4 12l1.9 1.9 3.5-3.7"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9"/><path d="M18 7h2"/><circle cx="15.5" cy="7" r="2.1"/><path d="M4 17h5"/><path d="M14 17h6"/><circle cx="11.5" cy="17" r="2.1"/></symbol>
+  <symbol id="i-log-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4.5 20.5h15"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.2 7l.9 12.1A1.5 1.5 0 0 0 8.6 20.5h6.8a1.5 1.5 0 0 0 1.5-1.4L17.8 7"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.8"/><path d="M20 20l-3.7-3.7"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.3a3 3 0 0 1 0 5.4"/><path d="M17.2 14.6A5.5 5.5 0 0 1 20.5 20"/></symbol>
+  <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M18 7.5v6"/><path d="M15 10.5h6"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.6" rx="7.4" ry="2.8"/><path d="M4.6 5.6V18c0 1.6 3.3 2.9 7.4 2.9s7.4-1.3 7.4-2.9V5.6"/><path d="M4.6 12c0 1.6 3.3 2.9 7.4 2.9s7.4-1.3 7.4-2.9"/></symbol>
+  <symbol id="i-hard-drive" viewBox="0 0 24 24"><rect x="3" y="12" width="18" height="7" rx="2"/><path d="M6.2 12l2.4-6.6A1.4 1.4 0 0 1 9.9 4.4h4.2a1.4 1.4 0 0 1 1.3.96L17.8 12"/><circle cx="17" cy="15.5" r="1"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.6"/><rect x="3" y="13" width="18" height="7" rx="1.6"/><path d="M7 7.5h.1"/><path d="M7 16.5h.1"/></symbol>
+  <symbol id="i-pie" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.6A9 9 0 0 1 20.4 9H15z"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.4-7 4.2 14 2.4-7h5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 4h4v4"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 6.5l8 6 8-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4H6.5A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/></symbol>
+  <symbol id="i-alert-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4v5.4"/><path d="M12 16.2v.2"/></symbol>
+  <symbol id="i-alert-triangle" viewBox="0 0 24 24"><path d="M12 4l8.4 15H3.6z"/><path d="M12 10v4.2"/><path d="M12 17.2v.2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 11v5.4"/><path d="M12 7.6v.2"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14 5l2-2"/><path d="M20 20v-4h-4"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14"/><path d="M15 5v14"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+</svg>
+
 {% if show_nav and user %}
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/overview">
-      <span class="brand-mark" aria-hidden="true">◉</span>
-      <span>
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z"/>
+          <path d="M8 9.2l4 2.2 4-2.2"/>
+          <path d="M12 11.4v5.2"/>
+        </svg>
+      </span>
+      <span class="brand-text">
         <strong>{{ app_name }}</strong>
         <small>{{ app_subtitle }}</small>
       </span>
     </a>
     <nav class="mainnav" aria-label="主导航">
-      <a href="/overview" class="{{ 'active' if nav_section == 'overview' else '' }}">概览</a>
-      <a href="/images" class="{{ 'active' if nav_section == 'images' else '' }}">镜像库</a>
-      <a href="/images/upload" class="{{ 'active' if nav_section == 'upload' else '' }}">上传镜像</a>
+      <a href="/overview" class="{{ 'active' if nav_section == 'overview' else '' }}" {% if nav_section == 'overview' %}aria-current="page"{% endif %}>
+        {{ ui.icon('gauge') }}<span class="nav-text">概览</span>
+      </a>
+      <a href="/images" class="{{ 'active' if nav_section == 'images' else '' }}" {% if nav_section == 'images' %}aria-current="page"{% endif %}>
+        {{ ui.icon('archive') }}<span class="nav-text">镜像库</span>
+      </a>
+      <a href="/images/upload" class="{{ 'active' if nav_section == 'upload' else '' }}" {% if nav_section == 'upload' %}aria-current="page"{% endif %}>
+        {{ ui.icon('cloud-upload') }}<span class="nav-text">上传镜像</span>
+      </a>
       {% if user.is_admin %}
-      <a href="/admin" class="{{ 'active' if nav_section == 'admin' else '' }}">管理后台</a>
+      <a href="/admin" class="{{ 'active' if nav_section == 'admin' else '' }}" {% if nav_section == 'admin' %}aria-current="page"{% endif %}>
+        {{ ui.icon('shield') }}<span class="nav-text">管理后台</span>
+      </a>
       {% endif %}
-      <a href="/account" class="{{ 'active' if nav_section == 'account' else '' }}">个人设置</a>
+      <a href="/account" class="{{ 'active' if nav_section == 'account' else '' }}" {% if nav_section == 'account' %}aria-current="page"{% endif %}>
+        {{ ui.icon('sliders') }}<span class="nav-text">个人设置</span>
+      </a>
     </nav>
     <div class="userbox">
-      <span class="userbox-name">{{ user.name }}</span>
-      <span class="badge {{ 'badge-admin' if user.is_admin else 'badge-user' }}">{{ '管理员' if user.is_admin else '普通用户' }}</span>
+      <span class="user-avatar" aria-hidden="true">{{ user.name[0] if user.name else '?' }}</span>
+      <span class="user-meta">
+        <span class="userbox-name" title="{{ user.name }}">{{ user.name }}</span>
+        <span class="badge {{ 'badge-admin' if user.is_admin else 'badge-user' }}">{{ '管理员' if user.is_admin else '普通用户' }}</span>
+      </span>
       <form method="post" action="/logout" class="inline-form">
         {{ ui.csrf(csrf_token) }}
-        <button type="submit" class="link-button">退出</button>
+        <button type="submit" class="btn btn-ghost btn-sm logout-btn" title="退出登录">
+          {{ ui.icon('log-out') }}<span>退出</span>
+        </button>
       </form>
     </div>
   </div>
@@ -45,7 +108,13 @@
 </main>
 
 <footer class="footer">
-  <span>{{ app_name }} · {{ app_subtitle }}</span>
+  <div class="footer-inner">
+    <span class="footer-brand">
+      <span class="footer-dot" aria-hidden="true"></span>
+      {{ app_name }} <span class="footer-sep">·</span> {{ app_subtitle }}
+    </span>
+    <span class="footer-meta">内部镜像托管平台</span>
+  </div>
 </footer>
 {% block scripts %}{% endblock %}
 </body>
