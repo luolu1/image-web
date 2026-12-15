@@ -4,26 +4,36 @@
 {% block title %}{{ '新建用户' if is_new else '编辑用户' }} · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <p class="breadcrumb"><a href="/admin/users">用户管理</a> / {{ '新建' if is_new else '编辑' }}</p>
+  <div class="page-head-main">
+    <nav class="breadcrumb" aria-label="面包屑"><a href="/admin/users">用户管理</a>{{ ui.icon('chevron-right') }}<span class="current">{{ '新建' if is_new else '编辑' }}</span></nav>
     <h1>{{ '新建用户' if is_new else '编辑用户：' ~ target.name }}</h1>
+    <p class="page-sub">{{ '创建账号并设置初始密码' if is_new else '调整账号资料、角色与状态' }}</p>
+  </div>
+  <div class="head-actions">
+    <a href="/admin/users" class="btn btn-ghost">{{ ui.icon('arrow-left') }}返回用户列表</a>
   </div>
 </div>
+
+{{ ui.admin_nav(current_path) }}
 
 <div class="grid-2">
   {% if is_new %}
   <section class="card">
-    <h2 class="card-title">账号信息</h2>
+    <div class="card-head">
+      <h2 class="card-title">账号信息</h2>
+    </div>
     <form method="post" action="/admin/users/new" class="stack">
       {{ ui.csrf(csrf_token) }}
-      <label class="field">
-        <span>姓名 <em>*</em></span>
-        <input type="text" name="name" value="{{ form.name or '' }}" required maxlength="60">
-      </label>
-      <label class="field">
-        <span>部门 <em>*</em></span>
-        <input type="text" name="department" value="{{ form.department or '' }}" required maxlength="80">
-      </label>
+      <div class="form-grid form-grid-2">
+        <label class="field">
+          <span>姓名 <em>*</em></span>
+          <input type="text" name="name" value="{{ form.name or '' }}" required maxlength="60">
+        </label>
+        <label class="field">
+          <span>部门 <em>*</em></span>
+          <input type="text" name="department" value="{{ form.department or '' }}" required maxlength="80">
+        </label>
+      </div>
       <label class="field">
         <span>邮箱 <em>*</em></span>
         <input type="email" name="email" value="{{ form.email or '' }}" required>
@@ -35,23 +45,27 @@
           <option value="admin" {{ 'selected' if form.role == 'admin' else '' }}>管理员</option>
         </select>
       </label>
-      <label class="field">
-        <span>初始密码 <em>*</em></span>
-        <input type="password" name="password" required minlength="8" autocomplete="new-password">
-        <small>用户首次登录后必须修改密码。</small>
-      </label>
-      <label class="field">
-        <span>确认密码 <em>*</em></span>
-        <input type="password" name="password_confirm" required minlength="8" autocomplete="new-password">
-      </label>
+      <div class="form-grid form-grid-2">
+        <label class="field">
+          <span>初始密码 <em>*</em></span>
+          <input type="password" name="password" required minlength="8" autocomplete="new-password">
+          <small>用户首次登录后必须修改密码。</small>
+        </label>
+        <label class="field">
+          <span>确认密码 <em>*</em></span>
+          <input type="password" name="password_confirm" required minlength="8" autocomplete="new-password">
+        </label>
+      </div>
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary">创建用户</button>
+        <button type="submit" class="btn btn-primary">{{ ui.icon('user-plus') }}创建用户</button>
         <a href="/admin/users" class="btn btn-ghost">取消</a>
       </div>
     </form>
   </section>
   <section class="card">
-    <h2 class="card-title">说明</h2>
+    <div class="card-head">
+      <h2 class="card-title">说明</h2>
+    </div>
     <ul class="plain-list muted small">
       <li>普通用户可以上传、下载镜像，并管理自己上传的内容。</li>
       <li>管理员可以管理全部用户和镜像、重置密码。</li>
@@ -60,17 +74,21 @@
   </section>
   {% else %}
   <section class="card">
-    <h2 class="card-title">账号信息</h2>
+    <div class="card-head">
+      <h2 class="card-title">账号信息</h2>
+    </div>
     <form method="post" action="/admin/users/{{ target.id }}/edit" class="stack">
       {{ ui.csrf(csrf_token) }}
-      <label class="field">
-        <span>姓名 <em>*</em></span>
-        <input type="text" name="name" value="{{ form.name or target.name }}" required maxlength="60">
-      </label>
-      <label class="field">
-        <span>部门</span>
-        <input type="text" name="department" value="{{ form.department or target.department }}" maxlength="80">
-      </label>
+      <div class="form-grid form-grid-2">
+        <label class="field">
+          <span>姓名 <em>*</em></span>
+          <input type="text" name="name" value="{{ form.name or target.name }}" required maxlength="60">
+        </label>
+        <label class="field">
+          <span>部门</span>
+          <input type="text" name="department" value="{{ form.department or target.department }}" maxlength="80">
+        </label>
+      </div>
       <label class="field">
         <span>邮箱 <em>*</em></span>
         <input type="email" name="email" value="{{ form.email or target.email }}" required>
@@ -88,14 +106,16 @@
         <span>账号启用</span>
       </label>
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary">保存修改</button>
+        <button type="submit" class="btn btn-primary">{{ ui.icon('check') }}保存修改</button>
         <a href="/admin/users" class="btn btn-ghost">取消</a>
       </div>
     </form>
   </section>
 
   <section class="card">
-    <h2 class="card-title">重置密码</h2>
+    <div class="card-head">
+      <h2 class="card-title">重置密码</h2>
+    </div>
     <p class="muted small">重置后该用户下次登录必须修改密码。</p>
     <form method="post" action="/admin/users/{{ target.id }}/password" class="stack">
       {{ ui.csrf(csrf_token) }}
@@ -103,7 +123,9 @@
         <span>新密码 <em>*</em></span>
         <input type="password" name="password" required minlength="8" autocomplete="new-password">
       </label>
-      <button type="submit" class="btn">重置密码</button>
+      <div class="form-actions">
+        <button type="submit" class="btn">{{ ui.icon('key') }}重置密码</button>
+      </div>
     </form>
     {% if target.id != user.id %}
     <hr class="divider">
@@ -111,7 +133,7 @@
     <p class="muted small">删除用户会同时删除其上传的全部镜像文件，操作不可恢复。</p>
     <form method="post" action="/admin/users/{{ target.id }}/delete" data-confirm="确定删除用户 {{ target.name }} 及其全部镜像？此操作不可恢复。">
       {{ ui.csrf(csrf_token) }}
-      <button type="submit" class="btn btn-danger">删除该用户</button>
+      <button type="submit" class="btn btn-danger">{{ ui.icon('trash') }}删除该用户</button>
     </form>
     {% endif %}
   </section>

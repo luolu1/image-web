@@ -3,22 +3,28 @@
 {% block title %}用户管理 · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head-main">
+    <nav class="breadcrumb" aria-label="面包屑"><span>管理后台</span>{{ ui.icon('chevron-right') }}<span class="current">用户管理</span></nav>
     <h1>用户管理</h1>
-    <p class="muted">共 {{ pagination.total }} 个用户</p>
+    <p class="page-sub">共 {{ pagination.total }} 个用户</p>
   </div>
-  <a href="/admin/users/new" class="btn btn-primary">新建用户</a>
+  <div class="head-actions">
+    <a href="/admin/users/new" class="btn btn-primary">{{ ui.icon('user-plus') }}新建用户</a>
+  </div>
 </div>
 
 {{ ui.admin_nav(current_path) }}
 
 <form method="get" action="/admin/users" class="toolbar">
-  <input type="search" name="q" value="{{ q }}" placeholder="按姓名、邮箱、部门搜索" aria-label="搜索用户">
+  <span class="search-box toolbar-search">
+    {{ ui.icon('search') }}
+    <input type="search" name="q" value="{{ q }}" placeholder="按姓名、邮箱、部门搜索" aria-label="搜索用户">
+  </span>
   <button type="submit" class="btn">搜索</button>
-  {% if q %}<a href="/admin/users" class="btn btn-ghost">重置</a>{% endif %}
+  {% if q %}<a href="/admin/users" class="btn btn-ghost">{{ ui.icon('refresh') }}重置</a>{% endif %}
 </form>
 
-<div class="table-wrap">
+<div class="table-wrap table-wrap-tall">
   <table class="data-table">
     <colgroup>
       <col style="width: 12%"><col style="width: 14%"><col style="width: 22%">
@@ -27,15 +33,15 @@
     </colgroup>
     <thead>
       <tr>
-        <th>姓名</th>
-        <th>部门</th>
-        <th>邮箱</th>
-        <th>角色</th>
-        <th>状态</th>
-        <th class="num">镜像</th>
-        <th class="num">占用</th>
-        <th>注册时间</th>
-        <th></th>
+        <th scope="col">姓名</th>
+        <th scope="col">部门</th>
+        <th scope="col">邮箱</th>
+        <th scope="col">角色</th>
+        <th scope="col">状态</th>
+        <th class="num" scope="col">镜像</th>
+        <th class="num" scope="col">占用</th>
+        <th scope="col">注册时间</th>
+        <th scope="col"></th>
       </tr>
     </thead>
     <tbody>
@@ -48,11 +54,15 @@
         <td><span class="cell-main" title="{{ row.department or '' }}">{{ row.department or '—' }}</span></td>
         <td><span class="cell-main" title="{{ row.email }}">{{ row.email }}</span></td>
         <td><span class="badge {{ 'badge-admin' if row.role == 'admin' else 'badge-user' }}">{{ '管理员' if row.role == 'admin' else '普通用户' }}</span></td>
-        <td>{% if row.is_active %}<span class="dot dot-on"></span>启用{% else %}<span class="dot dot-off"></span>停用{% endif %}</td>
+        <td>
+          <span class="status {{ 'status-on' if row.is_active else 'status-off' }}">
+            <span class="dot {{ 'dot-on' if row.is_active else 'dot-off' }}"></span>{{ '启用' if row.is_active else '停用' }}
+          </span>
+        </td>
         <td class="num">{{ row.image_count }}</td>
         <td class="num">{{ row.total_bytes | human_size }}</td>
-        <td class="nowrap">{{ row.created_at | date }}</td>
-        <td class="actions"><a class="btn btn-sm" href="/admin/users/{{ row.id }}/edit">编辑</a></td>
+        <td class="nowrap cell-date">{{ row.created_at | date }}</td>
+        <td class="actions"><a class="btn btn-sm btn-ghost" href="/admin/users/{{ row.id }}/edit">{{ ui.icon('sliders') }}编辑</a></td>
       </tr>
       {% endfor %}
     </tbody>
