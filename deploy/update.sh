@@ -241,8 +241,10 @@ update_docker() {
     # docker-compose 1.x 重建容器会读旧镜像的 ContainerConfig，新版 Docker 已不返回该字段，
     # 直接 up 会抛 KeyError。先移除本项目容器（数据在 ./data 与 ./db-data 中，不受影响）。
     log "检测到 docker-compose 1.x，先移除旧容器以避开 ContainerConfig 缺陷"
-    docker rm -f $(docker ps -aq \
-      --filter "label=com.docker.compose.project=${COMPOSE_PROJECT}") >/dev/null 2>&1 || true
+    STALE_IDS="$(docker ps -aq --filter "label=com.docker.compose.project=${COMPOSE_PROJECT}")"
+    if [ -n "$STALE_IDS" ]; then
+      docker rm -f $STALE_IDS >/dev/null 2>&1 || true
+    fi
   fi
 
   log "启动数据库容器"
