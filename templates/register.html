@@ -3,36 +3,68 @@
 {% block title %}注册 · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="auth-wrap">
+  <aside class="auth-brand" aria-hidden="true">
+    <div class="auth-brand-top">
+      <span class="brand-mark auth-brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z"/>
+          <path d="M8 9.2l4 2.2 4-2.2"/>
+          <path d="M12 11.4v5.2"/>
+        </svg>
+      </span>
+      <span class="auth-brand-name">{{ app_name }}</span>
+    </div>
+    <h2 class="auth-brand-title">创建账号<br>开始上传与下载镜像</h2>
+    <p class="auth-brand-sub">{{ app_subtitle }}</p>
+    <ul class="auth-points">
+      <li>
+        <span class="auth-point-icon">{{ ui.icon('cloud-upload') }}</span>
+        <span class="auth-point-text"><strong>上传镜像</strong><span>分块传输，实时校验与进度</span></span>
+      </li>
+      <li>
+        <span class="auth-point-icon">{{ ui.icon('archive') }}</span>
+        <span class="auth-point-text"><strong>镜像库</strong><span>按系统、架构、部门与存储池筛选</span></span>
+      </li>
+      <li>
+        <span class="auth-point-icon">{{ ui.icon('download') }}</span>
+        <span class="auth-point-text"><strong>安全下载</strong><span>记录下载次数，核对完整校验值</span></span>
+      </li>
+    </ul>
+    <p class="auth-brand-foot">{{ display_tz_name }} · 内部使用</p>
+  </aside>
+
   <section class="card auth-card">
     <div class="auth-head">
-      <span class="brand-mark large" aria-hidden="true">◉</span>
+      <span class="auth-eyebrow">新账号</span>
       <h1>注册账号</h1>
       <p>注册后即可上传和下载操作系统镜像</p>
     </div>
     <form method="post" action="/register" class="stack">
       {{ ui.csrf(csrf_token) }}
-      <label class="field">
-        <span>姓名 <em>*</em></span>
-        <input type="text" name="name" value="{{ form.name or '' }}" required maxlength="60">
-      </label>
-      <label class="field">
-        <span>部门 <em>*</em></span>
-        <input type="text" name="department" value="{{ form.department or '' }}" required maxlength="80">
-      </label>
+      <div class="form-grid form-grid-2">
+        <label class="field">
+          <span>姓名 <em>*</em></span>
+          <input type="text" name="name" value="{{ form.name or '' }}" required maxlength="60" placeholder="请输入姓名">
+        </label>
+        <label class="field">
+          <span>部门 <em>*</em></span>
+          <input type="text" name="department" value="{{ form.department or '' }}" required maxlength="80" placeholder="请输入部门">
+        </label>
+      </div>
       <label class="field">
         <span>邮箱 <em>*</em></span>
-        <input type="email" name="email" value="{{ form.email or '' }}" required autocomplete="username">
+        <input type="email" name="email" value="{{ form.email or '' }}" required autocomplete="username" placeholder="name@example.com">
       </label>
       <label class="field">
         <span>密码 <em>*</em></span>
-        <input type="password" name="password" required minlength="8" autocomplete="new-password">
+        <input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="至少 8 位">
         <small>至少 8 位</small>
       </label>
       <label class="field">
         <span>确认密码 <em>*</em></span>
-        <input type="password" name="password_confirm" required minlength="8" autocomplete="new-password">
+        <input type="password" name="password_confirm" required minlength="8" autocomplete="new-password" placeholder="再次输入密码">
       </label>
-      <button type="submit" class="btn btn-primary btn-block">注册并登录</button>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">注册并登录</button>
     </form>
     <p class="auth-foot">已有账号？<a href="/login">返回登录</a></p>
   </section>

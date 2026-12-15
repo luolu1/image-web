@@ -3,23 +3,59 @@
 {% block title %}登录 · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="auth-wrap">
+  <aside class="auth-brand" aria-hidden="true">
+    <div class="auth-brand-top">
+      <span class="brand-mark auth-brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z"/>
+          <path d="M8 9.2l4 2.2 4-2.2"/>
+          <path d="M12 11.4v5.2"/>
+        </svg>
+      </span>
+      <span class="auth-brand-name">{{ app_name }}</span>
+    </div>
+    <h2 class="auth-brand-title">集中托管、校验与分发<br>内网操作系统镜像</h2>
+    <p class="auth-brand-sub">{{ app_subtitle }}</p>
+    <ul class="auth-points">
+      <li>
+        <span class="auth-point-icon">{{ ui.icon('shield') }}</span>
+        <span class="auth-point-text"><strong>完整性校验</strong><span>上传自动计算 MD5 与 SHA-256</span></span>
+      </li>
+      <li>
+        <span class="auth-point-icon">{{ ui.icon('refresh') }}</span>
+        <span class="auth-point-text"><strong>断点续传</strong><span>大文件分块传输，中断可继续</span></span>
+      </li>
+      <li>
+        <span class="auth-point-icon">{{ ui.icon('database') }}</span>
+        <span class="auth-point-text"><strong>存储池管理</strong><span>按池分配上传与统计磁盘占用</span></span>
+      </li>
+    </ul>
+    <p class="auth-brand-foot">{{ display_tz_name }} · 内部使用</p>
+  </aside>
+
   <section class="card auth-card">
     <div class="auth-head">
-      <span class="brand-mark large" aria-hidden="true">◉</span>
-      <h1>{{ app_name }}</h1>
-      <p>{{ app_subtitle }}</p>
+      <span class="auth-eyebrow">欢迎回来</span>
+      <h1>登录</h1>
+      <p>使用企业邮箱账号进入镜像平台</p>
     </div>
     <form method="post" action="/login" class="stack" autocomplete="on">
       {{ ui.csrf(csrf_token) }}
       <label class="field">
         <span>邮箱</span>
-        <input type="email" name="email" value="{{ email }}" required autocomplete="username" autofocus>
+        <span class="input-shell">
+          {{ ui.icon('mail') }}
+          <input type="email" name="email" value="{{ email }}" required autocomplete="username" autofocus placeholder="name@example.com">
+        </span>
       </label>
       <label class="field">
         <span>密码</span>
-        <input type="password" name="password" required autocomplete="current-password">
+        <span class="input-shell">
+          {{ ui.icon('lock') }}
+          <input type="password" name="password" required autocomplete="current-password" placeholder="请输入密码">
+        </span>
       </label>
-      <button type="submit" class="btn btn-primary btn-block">登录</button>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">登录</button>
     </form>
     {% if allow_registration %}
     <p class="auth-foot">还没有账号？<a href="/register">注册普通用户</a></p>
