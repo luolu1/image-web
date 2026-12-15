@@ -3,47 +3,24 @@
 {% block title %}概览 · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head-main">
+    <nav class="breadcrumb" aria-label="面包屑"><span>工作台</span>{{ ui.icon('chevron-right') }}<span class="current">概览</span></nav>
     <h1>概览</h1>
-    <p class="muted">全站镜像概况与最近动态</p>
+    <p class="page-sub">全站镜像概况与最近动态</p>
   </div>
   <div class="head-actions">
-    <a href="/images" class="btn btn-sm btn-ghost">镜像库</a>
-    <a href="/images/upload" class="btn btn-sm btn-primary">上传镜像</a>
+    <a href="/images" class="btn btn-sm btn-ghost">{{ ui.icon('archive') }}镜像库</a>
+    <a href="/images/upload" class="btn btn-sm btn-primary">{{ ui.icon('cloud-upload') }}上传镜像</a>
   </div>
 </div>
 
 <div class="stat-grid">
-  <div class="stat">
-    <span class="stat-value" title="{{ images_total }}">{{ images_total }}</span>
-    <span class="stat-label">镜像总数</span>
-    <span class="stat-hint">全站可下载镜像</span>
-  </div>
-  <div class="stat">
-    <span class="stat-value" title="{{ bytes_total }}">{{ bytes_total | human_size }}</span>
-    <span class="stat-label">镜像总容量</span>
-    <span class="stat-hint">全部文件合计</span>
-  </div>
-  <div class="stat">
-    <span class="stat-value" title="{{ downloads_total }}">{{ downloads_total }}</span>
-    <span class="stat-label">累计下载</span>
-    <span class="stat-hint">所有镜像下载次数</span>
-  </div>
-  <div class="stat">
-    <span class="stat-value" title="{{ uploader_total }}">{{ uploader_total }}</span>
-    <span class="stat-label">贡献者</span>
-    <span class="stat-hint">上传过镜像的用户</span>
-  </div>
-  <div class="stat">
-    <span class="stat-value" title="{{ stats.image_count }}">{{ stats.image_count }}</span>
-    <span class="stat-label">我上传的</span>
-    <span class="stat-hint">占用 {{ stats.total_bytes | human_size }}</span>
-  </div>
-  <div class="stat">
-    <span class="stat-value" title="{{ stats.downloads }}">{{ stats.downloads }}</span>
-    <span class="stat-label">我的下载量</span>
-    <span class="stat-hint">我上传镜像被下载</span>
-  </div>
+  {{ ui.stat('镜像总数', images_total, '全站可下载镜像', 'archive', 'accent') }}
+  {{ ui.stat('镜像总容量', bytes_total | human_size, '全部文件合计', 'hard-drive') }}
+  {{ ui.stat('累计下载', downloads_total, '所有镜像下载次数', 'download', 'success') }}
+  {{ ui.stat('贡献者', uploader_total, '上传过镜像的用户', 'users') }}
+  {{ ui.stat('我上传的', stats.image_count, '占用 ' ~ (stats.total_bytes | human_size), 'cloud-upload', 'accent') }}
+  {{ ui.stat('我的下载量', stats.downloads, '我上传镜像被下载', 'activity', 'warning') }}
 </div>
 
 <div class="chart-grid chart-grid-2">
@@ -54,41 +31,67 @@
 <div class="grid-2">
   <section class="card">
     <div class="card-head">
-      <h2 class="card-title">最近上传</h2>
+      <div class="card-head-main">
+        <h2 class="card-title">最近上传</h2>
+        <span class="card-sub">最新入库的镜像文件</span>
+      </div>
       <a href="/images" class="btn btn-sm btn-ghost">查看全部</a>
     </div>
     {% if recent %}
-    <ul class="plain-list">
+    <ul class="plain-list item-list">
       {% for img in recent %}
-      <li>
-        <a href="/images/{{ img.id }}" title="{{ img.original_filename }}">{{ img.original_filename }}</a>
-        <div class="muted small" title="{{ img.owner_name }}{% if img.owner_department %} · {{ img.owner_department }}{% endif %} · {{ img.pool_name or '默认存储池' }}">
-          {{ img.owner_name }}{% if img.owner_department %} · {{ img.owner_department }}{% endif %} · {{ img.pool_name or '默认存储池' }} · {{ img.uploaded_at | dt }} · {{ img.size_bytes | human_size }}
+      <li class="item">
+        <span class="item-icon">{{ ui.icon('file') }}</span>
+        <div class="item-main">
+          <a href="/images/{{ img.id }}" title="{{ img.original_filename }}">{{ img.original_filename }}</a>
+          <div class="item-meta" title="{{ img.owner_name }}{% if img.owner_department %} · {{ img.owner_department }}{% endif %} · {{ img.pool_name or '默认存储池' }}">
+            {{ img.owner_name }}{% if img.owner_department %} · {{ img.owner_department }}{% endif %} · {{ img.pool_name or '默认存储池' }}
+          </div>
+        </div>
+        <div class="item-side">
+          <span class="item-size">{{ img.size_bytes | human_size }}</span>
+          <span class="item-time">{{ img.uploaded_at | dt }}</span>
         </div>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted">还没有上传记录。</p>
+    <div class="empty-inline">
+      {{ ui.icon('file') }}
+      <p>还没有上传记录。</p>
+    </div>
     {% endif %}
   </section>
 
   <section class="card">
     <div class="card-head">
-      <h2 class="card-title">我上传的镜像</h2>
-      <a href="/images/upload" class="btn btn-sm btn-ghost">上传</a>
+      <div class="card-head-main">
+        <h2 class="card-title">我上传的镜像</h2>
+        <span class="card-sub">你最近贡献的镜像</span>
+      </div>
+      <a href="/images/upload" class="btn btn-sm btn-ghost">{{ ui.icon('cloud-upload') }}上传</a>
     </div>
     {% if mine %}
-    <ul class="plain-list">
+    <ul class="plain-list item-list">
       {% for img in mine %}
-      <li>
-        <a href="/images/{{ img.id }}" title="{{ img.original_filename }}">{{ img.original_filename }}</a>
-        <div class="muted small">{{ img.os_name or '未填写系统' }} · {{ img.size_bytes | human_size }} · {{ img.uploaded_at | dt }}</div>
+      <li class="item">
+        <span class="item-icon">{{ ui.icon('layers') }}</span>
+        <div class="item-main">
+          <a href="/images/{{ img.id }}" title="{{ img.original_filename }}">{{ img.original_filename }}</a>
+          <div class="item-meta">{{ img.os_name or '未填写系统' }} · {{ img.size_bytes | human_size }}</div>
+        </div>
+        <div class="item-side">
+          <span class="item-time">{{ img.uploaded_at | dt }}</span>
+        </div>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted">你还没有上传过镜像。</p>
+    <div class="empty-inline">
+      {{ ui.icon('cloud-upload') }}
+      <p>你还没有上传过镜像。</p>
+      <a href="/images/upload" class="btn btn-sm btn-primary">上传第一个镜像</a>
+    </div>
     {% endif %}
   </section>
 </div>

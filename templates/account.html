@@ -3,19 +3,39 @@
 {% block title %}个人设置 · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head-main">
+    <nav class="breadcrumb" aria-label="面包屑"><span>账号</span>{{ ui.icon('chevron-right') }}<span class="current">个人设置</span></nav>
     <h1>个人设置</h1>
-    <p class="muted">当前身份：{{ '管理员' if user.is_admin else '普通用户' }}</p>
+    <p class="page-sub">当前身份：{{ '管理员' if user.is_admin else '普通用户' }}</p>
   </div>
 </div>
 
 {% if force and user.must_change_password %}
-<div class="flash flash-warn">首次登录或密码已被重置，请先修改密码后再继续使用。</div>
+<div class="flash flash-warn">
+  <span class="flash-icon">{{ ui.icon('alert-triangle') }}</span>
+  <span class="flash-text">首次登录或密码已被重置，请先修改密码后再继续使用。</span>
+</div>
 {% endif %}
+
+<section class="card profile-card">
+  <span class="profile-avatar" aria-hidden="true">{{ user.name[0] if user.name else '?' }}</span>
+  <div class="profile-main">
+    <div class="profile-name">
+      {{ user.name }}
+      <span class="badge {{ 'badge-admin' if user.is_admin else 'badge-user' }}">{{ '管理员' if user.is_admin else '普通用户' }}</span>
+    </div>
+    <div class="profile-meta">{{ user.email }}{% if user.department %} · {{ user.department }}{% endif %}</div>
+  </div>
+</section>
 
 <div class="grid-2">
   <section class="card">
-    <h2 class="card-title">基本信息</h2>
+    <div class="card-head">
+      <div class="card-head-main">
+        <h2 class="card-title">基本信息</h2>
+        <span class="card-sub">姓名、部门与登录邮箱</span>
+      </div>
+    </div>
     <form method="post" action="/account" class="stack">
       {{ ui.csrf(csrf_token) }}
       <label class="field">
@@ -30,12 +50,19 @@
         <span>邮箱 <em>*</em></span>
         <input type="email" name="email" value="{{ user.email }}" required>
       </label>
-      <button type="submit" class="btn btn-primary">保存资料</button>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">保存资料</button>
+      </div>
     </form>
   </section>
 
   <section class="card">
-    <h2 class="card-title">修改密码</h2>
+    <div class="card-head">
+      <div class="card-head-main">
+        <h2 class="card-title">修改密码</h2>
+        <span class="card-sub">修改后请使用新密码登录</span>
+      </div>
+    </div>
     <form method="post" action="/account/password" class="stack">
       {{ ui.csrf(csrf_token) }}
       <label class="field">
@@ -45,18 +72,26 @@
       <label class="field">
         <span>新密码 <em>*</em></span>
         <input type="password" name="new_password" required minlength="8" autocomplete="new-password">
+        <small>至少 8 位</small>
       </label>
       <label class="field">
         <span>确认新密码 <em>*</em></span>
         <input type="password" name="new_password_confirm" required minlength="8" autocomplete="new-password">
       </label>
-      <button type="submit" class="btn btn-primary">更新密码</button>
+      <div class="form-actions">
+        <button type="submit" class="btn">更新密码</button>
+      </div>
     </form>
   </section>
 </div>
 
 <section class="card">
-  <h2 class="card-title">我的上传统计</h2>
+  <div class="card-head">
+    <div class="card-head-main">
+      <h2 class="card-title">我的上传统计</h2>
+      <span class="card-sub">仅统计你本人上传的镜像</span>
+    </div>
+  </div>
   <div class="stat-row">
     <div class="stat"><span class="stat-value">{{ stats.image_count }}</span><span class="stat-label">镜像数量</span></div>
     <div class="stat"><span class="stat-value">{{ stats.total_bytes | human_size }}</span><span class="stat-label">占用空间</span></div>
