@@ -125,8 +125,36 @@ fi
 # ---------------------------------------------------------------------------
 # 4. 构建并启动
 # ---------------------------------------------------------------------------
-log "构建镜像并启动容器（首次构建需下载依赖，请稍候）"
-"${COMPOSE[@]}" -p "$COMPOSE_PROJECT" up -d --build
+COMPOSE_V2=0
+if [ "${COMPOSE[0]}" = "docker" ]; then
+  COMPOSE_V2=1
+fi
+
+if [ "$COMPOSE_V2" = "0" ]; then
+  # docker-compose 1.x 重建容器会读旧镜像的 ContainerConfig，新版 Docker 已不返回该字段，
+  # 重跑时直接 up 会抛 KeyError。先移除本项目容器（数据在 ./data 与 ./db-data 中）。
+  log "检测到 docker-compose 1.x，先移除旧容器以避开 ContainerConfig 缺陷"
+  docker rm -f $(docker ps -aq \
+    --filter "label=com.docker.compose.project=${COMPOSE_PROJECT}") >/dev/null 2>&1 || true
+fi
+
+log "构建镜像并启动数据库容器（首次构建需下载依赖，请稍候）"
+"${COMPOSE[@]}" -p "$COMPOSE_PROJECT" up -d --build db
+
+READY_DB=0
+for _ in $(seq 1 90); do
+  CID="$(docker ps -aq --filter "label=com.docker.compose.project=${COMPOSE_PROJECT}" \
+    --filter "label=com.docker.compose.service=db" | head -1)"
+  if [ -n "$CID" ]; then
+    STATUS="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$CID" 2>/dev/null || true)"
+    if [ "$STATUS" = "healthy" ]; then READY_DB=1; break; fi
+  fi
+  sleep 1
+done
+[ "$READY_DB" = "1" ] || log "数据库未在预期时间内就绪，继续启动应用"
+
+log "启动应用容器"
+"${COMPOSE[@]}" -p "$COMPOSE_PROJECT" up -d --build web
 
 log "等待服务就绪"
 READY=0

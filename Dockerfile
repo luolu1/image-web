@@ -21,7 +21,7 @@ COPY app ./app
 COPY templates ./templates
 COPY static ./static
 
-RUN useradd --system --uid 10001 --create-home --home-dir /home/imageweb imageweb \
+RUN useradd --uid 10001 --create-home --home-dir /home/imageweb --shell /usr/sbin/nologin imageweb \
  && mkdir -p /data \
  && chown -R imageweb:imageweb /data
 

@@ -11,8 +11,19 @@
 #   sudo APP_DIR=/opt/image-web SERVICE_NAME=image-web ./deploy/update.sh
 #
 # 更新后做健康检查；若未就绪会自动回滚到更新前的提交并重启。
-# 重复执行是安全的。
+# 兼容 docker-compose 1.x（自动绕开其 ContainerConfig 重建缺陷）。重复执行是安全的。
 set -euo pipefail
+
+# 更新过程会 git reset --hard，若继续执行原文件，bash 可能读到被替换后的内容。
+# 先把自己复制到临时文件再执行，保证全程运行同一份代码。
+if [ -z "${_IW_UPDATE_SELF:-}" ]; then
+  _IW_APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+  _IW_SELF_COPY="$(mktemp /tmp/image-web-update.XXXXXXXX.sh)"
+  cp "${BASH_SOURCE[0]}" "$_IW_SELF_COPY"
+  APP_DIR="$_IW_APP_DIR" _IW_UPDATE_SELF="$_IW_SELF_COPY" \
+    exec bash "$_IW_SELF_COPY" "$@"
+fi
+trap 'rm -f "$_IW_UPDATE_SELF"' EXIT
 
 APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 BRANCH="${BRANCH:-main}"
@@ -27,7 +38,7 @@ while [ $# -gt 0 ]; do
     --branch) BRANCH="$2"; shift 2 ;;
     --service) SERVICE_NAME="$2"; shift 2 ;;
     --port) PORT_OVERRIDE="$2"; shift 2 ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "未知参数：$1" >&2; exit 1 ;;
   esac
 done
@@ -127,6 +138,25 @@ wait_healthy() {
   return 1
 }
 
+wait_db_healthy() {
+  local i=0 cid status
+  while [ "$i" -lt "$HEALTH_TIMEOUT" ]; do
+    cid="$(docker ps -aq \
+      --filter "label=com.docker.compose.project=${COMPOSE_PROJECT}" \
+      --filter "label=com.docker.compose.service=db" | head -1)"
+    if [ -n "$cid" ]; then
+      status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
+      if [ "$status" = "healthy" ]; then
+        log "数据库容器健康检查通过"
+        return 0
+      fi
+    fi
+    i=$((i + 1))
+    sleep 1
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------------------
 # 4a. 原生部署：复用已有 venv，绝不因系统 Python 版本而降级/重建
 # ---------------------------------------------------------------------------
@@ -194,8 +224,12 @@ update_systemd() {
 # ---------------------------------------------------------------------------
 update_docker() {
   local env_file="$APP_DIR/.env"
-  local port url
+  local port url compose_v2=0
   [ -f "$env_file" ] || die "缺少 .env，无法确定容器配置；请先运行 deploy/docker-install.sh"
+
+  if [ "$COMPOSE" = "docker compose" ]; then
+    compose_v2=1
+  fi
 
   port="$(resolve_port "$env_file" IMAGE_WEB_PORT 8000)"
   url="http://127.0.0.1:${port}/healthz"
@@ -203,8 +237,23 @@ update_docker() {
   mkdir -p "$APP_DIR/data" "$APP_DIR/db-data"
   chmod 777 "$APP_DIR/data" "$APP_DIR/db-data" 2>/dev/null || true
 
-  log "重建镜像并重启容器（$COMPOSE）"
-  $COMPOSE -p "$COMPOSE_PROJECT" up -d --build
+  if [ "$compose_v2" = "0" ]; then
+    # docker-compose 1.x 重建容器会读旧镜像的 ContainerConfig，新版 Docker 已不返回该字段，
+    # 直接 up 会抛 KeyError。先移除本项目容器（数据在 ./data 与 ./db-data 中，不受影响）。
+    log "检测到 docker-compose 1.x，先移除旧容器以避开 ContainerConfig 缺陷"
+    docker rm -f $(docker ps -aq \
+      --filter "label=com.docker.compose.project=${COMPOSE_PROJECT}") >/dev/null 2>&1 || true
+  fi
+
+  log "启动数据库容器"
+  $COMPOSE -p "$COMPOSE_PROJECT" up -d --build db
+  if ! wait_db_healthy; then
+    $COMPOSE -p "$COMPOSE_PROJECT" logs --tail 40 db || true
+    warn "数据库未在预期时间内就绪，继续尝试启动应用"
+  fi
+
+  log "重建镜像并重启应用容器（$COMPOSE）"
+  $COMPOSE -p "$COMPOSE_PROJECT" up -d --build web
 
   if wait_healthy "$url" "容器"; then
     return 0
@@ -215,7 +264,7 @@ update_docker() {
   if [ -n "$PREV_COMMIT" ]; then
     log "健康检查失败，回滚到 ${PREV_COMMIT:0:7}"
     git reset --hard "$PREV_COMMIT" >/dev/null
-    $COMPOSE -p "$COMPOSE_PROJECT" up -d --build || true
+    $COMPOSE -p "$COMPOSE_PROJECT" up -d --build web || true
     wait_healthy "$url" "回滚后的容器" || warn "回滚后仍未就绪，请查看容器日志"
   fi
   die "更新失败"
