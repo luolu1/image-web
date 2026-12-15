@@ -90,6 +90,27 @@ curl -fsS http://127.0.0.1:8000/healthz   # {"status":"ok","database":"up"}
 只用 `docker` 而不装 Compose 时，可分别启动数据库与 web 容器，把
 `IMAGE_WEB_DATABASE_URL` 指向数据库容器即可；建表由应用启动时自动完成。
 
+### 更新到最新版本（一键）
+
+更新只需一个脚本，它会自动判断当前是原生还是 Docker 部署，`git pull` 后原地升级，
+数据、配置与虚拟环境都保留：
+
+```bash
+cd /opt/image-web
+sudo ./deploy/update.sh
+```
+
+行为要点：
+
+- **复用已有 `.venv`**：不会用系统里较旧的 Python 重建环境，只按 `requirements.txt` 增量更新依赖。
+  只有在 `.venv` 缺失时才新建，且要求 Python 3.10 及以上（找不到会明确报错，不会悄悄降级）。
+- **Docker 部署**：重新构建镜像并 `up -d` 滚动重启，`./data` 与 `./db-data` 不受影响。
+- **健康检查与自动回滚**：更新后请求 `/healthz`，未就绪则回滚到更新前的提交并重启。
+- 本地有未提交改动时会先 `git stash`，不会丢失。
+
+可选参数：`--dir`（安装目录）、`--branch`（默认 `main`）、`--service`（systemd 服务名）、`--port`。
+也可用环境变量 `APP_DIR`、`BRANCH`、`SERVICE_NAME`。
+
 ### 部署方式对比
 
 | | 原生一键脚本 | Docker Compose 一键脚本 |
@@ -97,7 +118,7 @@ curl -fsS http://127.0.0.1:8000/healthz   # {"status":"ok","database":"up"}
 | 依赖 | 系统 Python 3 + 本机 PostgreSQL | 仅 Docker |
 | 进程管理 | systemd（开机自启、崩溃重启） | Docker restart 策略 |
 | 数据位置 | `APP_DIR/data` 与数据库目录 | 项目目录下的 `./data` 与 `./db-data` |
-| 升级 | `git pull && sudo ./deploy/install.sh` | `git pull && docker compose up -d --build` |
+| 升级 | `sudo ./deploy/update.sh` | `sudo ./deploy/update.sh` |
 | 适用 | 内网物理机/虚拟机 | 已容器化或需隔离环境 |
 
 ## 功能
@@ -147,6 +168,7 @@ image-web
 ├── static/           # 样式与脚本（upload.js 负责分片续传）
 ├── deploy/
 │   ├── install.sh              # 一键安装（原生部署，含全部依赖）
+│   ├── update.sh               # 一键更新（自动识别部署方式、健康检查回滚）
 │   ├── docker-install.sh       # 一键部署（Docker Compose）
 │   ├── image-web.service       # systemd 单元
 │   ├── image-web.env.example   # 配置模板
