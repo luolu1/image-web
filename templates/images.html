@@ -15,10 +15,12 @@
 <form method="get" action="/images" class="filter-bar" data-autofilter>
   <div class="filter-main">
     <input type="search" name="q" value="{{ filters.q }}" placeholder="搜索文件名、MD5、系统、描述、上传人" aria-label="搜索镜像">
+    {% if user.is_admin %}
     <select name="scope" aria-label="范围">
       <option value="all" {{ 'selected' if filters.scope == 'all' else '' }}>全部镜像</option>
       <option value="mine" {{ 'selected' if filters.scope == 'mine' else '' }}>只看我的</option>
     </select>
+    {% endif %}
     {{ ui.multiselect('system', '系统', options.systems, selected.system, '全部系统') }}
     {{ ui.multiselect('arch', '架构', options.archs, selected.arch, '全部架构') }}
     {{ ui.multiselect('department', '部门', options.departments, selected.department, '全部部门') }}

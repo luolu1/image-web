@@ -320,6 +320,8 @@ def create_app() -> FastAPI:
         scope = request.query_params.get("scope", "all")
         if scope not in {"all", "mine"}:
             scope = "all"
+        if not user.is_admin:
+            scope = "mine"
         page = _int_param(request.query_params.get("page"), 1)
         systems = _multi_param(request.query_params, "system", 60)
         archs = _multi_param(request.query_params, "arch", 40)
@@ -332,7 +334,7 @@ def create_app() -> FastAPI:
         total, rows = _query_images(
             search=q,
             page=page,
-            owner_id=user.id if scope == "mine" else None,
+            owner_id=None if user.is_admin and scope == "all" else user.id,
             os_names=systems,
             archs=archs,
             departments=departments,
@@ -372,7 +374,7 @@ def create_app() -> FastAPI:
             filters=filters,
             selected=selected,
             active_filter_count=active_count,
-            options=_filter_options(),
+            options=_filter_options(None if user.is_admin and scope == "all" else user.id),
             pagination=pagination,
             base_qs=urlencode(base_pairs),
             stats=stats,
@@ -745,12 +747,12 @@ def create_app() -> FastAPI:
 
     @app.get("/images/{image_id}", response_class=HTMLResponse)
     async def image_detail(request: Request, image_id: int, user: CurrentUser = Depends(auth.require_user)):
-        row = _get_image(image_id, with_owner=True)
+        row = _get_image(image_id, with_owner=True, owner_id=None if user.is_admin else user.id)
         if row is None:
             raise HTTPException(status_code=404, detail="镜像不存在")
         duplicates = _get_db_rows(
-            "SELECT id, original_filename FROM images WHERE md5 = %s AND id != %s ORDER BY id",
-            (row["md5"], image_id),
+            "SELECT id, original_filename FROM images WHERE md5 = %s AND id != %s AND owner_id = %s ORDER BY id",
+            (row["md5"], image_id, row["owner_id"]),
         )
         return render(
             request,
@@ -762,7 +764,7 @@ def create_app() -> FastAPI:
 
     @app.get("/images/{image_id}/download")
     async def image_download(request: Request, image_id: int, user: CurrentUser = Depends(auth.require_user)):
-        row = _get_image(image_id)
+        row = _get_image(image_id, owner_id=None if user.is_admin else user.id)
         if row is None:
             raise HTTPException(status_code=404, detail="镜像不存在")
         path = _safe_image_path(row["stored_filename"], row.get("pool_id"))
@@ -887,24 +889,35 @@ def create_app() -> FastAPI:
     async def overview(request: Request, user: CurrentUser = Depends(auth.require_user)):
         with db.get_db() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT COUNT(*) AS c FROM images")
+                cur.execute("SELECT COUNT(*) AS c FROM images WHERE owner_id = %s", (user.id,))
                 images_total = cur.fetchone()["c"]
-                cur.execute("SELECT COALESCE(SUM(size_bytes), 0) AS s FROM images")
+                cur.execute(
+                    "SELECT COALESCE(SUM(size_bytes), 0) AS s FROM images WHERE owner_id = %s",
+                    (user.id,),
+                )
                 bytes_total = cur.fetchone()["s"]
-                cur.execute("SELECT COALESCE(SUM(download_count), 0) AS s FROM images")
+                cur.execute(
+                    "SELECT COALESCE(SUM(download_count), 0) AS s FROM images WHERE owner_id = %s",
+                    (user.id,),
+                )
                 downloads_total = cur.fetchone()["s"]
-                cur.execute("SELECT COUNT(DISTINCT owner_id) AS c FROM images")
+                cur.execute(
+                    "SELECT COUNT(DISTINCT owner_id) AS c FROM images WHERE owner_id = %s",
+                    (user.id,),
+                )
                 uploader_total = cur.fetchone()["c"]
                 cur.execute(
                     """SELECT COALESCE(NULLIF(i.os_name, ''), '未填写') AS label, COUNT(*) AS value
-                       FROM images i GROUP BY 1 ORDER BY 2 DESC, 1"""
+                       FROM images i WHERE i.owner_id = %s GROUP BY 1 ORDER BY 2 DESC, 1""",
+                    (user.id,),
                 )
                 os_rows = cur.fetchall()
                 cur.execute(
                     """SELECT COALESCE(NULLIF(u.department, ''), '未填写') AS label,
                               COUNT(i.id) AS value
                        FROM users u JOIN images i ON i.owner_id = u.id
-                       GROUP BY 1 ORDER BY 2 DESC, 1"""
+                       WHERE i.owner_id = %s GROUP BY 1 ORDER BY 2 DESC, 1""",
+                    (user.id,),
                 )
                 dept_rows = cur.fetchall()
                 cur.execute(
@@ -912,7 +925,9 @@ def create_app() -> FastAPI:
                               p.name AS pool_name
                        FROM images i JOIN users u ON u.id = i.owner_id
                        LEFT JOIN storage_pools p ON p.id = i.pool_id
-                       ORDER BY i.uploaded_at DESC, i.id DESC LIMIT 8"""
+                       WHERE i.owner_id = %s
+                       ORDER BY i.uploaded_at DESC, i.id DESC LIMIT 8""",
+                    (user.id,),
                 )
                 recent = cur.fetchall()
                 cur.execute(
@@ -1432,7 +1447,12 @@ def _get_db_rows(sql: str, params: tuple = ()) -> list[dict[str, Any]]:
             return cur.fetchall()
 
 
-def _get_image(image_id: int, *, with_owner: bool = False) -> dict[str, Any] | None:
+def _get_image(
+    image_id: int,
+    *,
+    with_owner: bool = False,
+    owner_id: int | None = None,
+) -> dict[str, Any] | None:
     if with_owner:
         sql = (
             "SELECT i.*, u.name AS owner_name, u.email AS owner_email, "
@@ -1446,9 +1466,13 @@ def _get_image(image_id: int, *, with_owner: bool = False) -> dict[str, Any] | N
             "SELECT i.*, p.name AS pool_name, p.path AS pool_path FROM images i "
             "LEFT JOIN storage_pools p ON p.id = i.pool_id WHERE i.id = %s"
         )
+    params: tuple[Any, ...] = (image_id,)
+    if owner_id is not None:
+        sql += " AND i.owner_id = %s"
+        params += (owner_id,)
     with db.get_db() as conn:
         with conn.cursor() as cur:
-            cur.execute(sql, (image_id,))
+            cur.execute(sql, params)
             return cur.fetchone()
 
 
@@ -1467,8 +1491,8 @@ def _insert_image(
     with db.get_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, original_filename FROM images WHERE md5 = %s ORDER BY id LIMIT 1",
-                (md5,),
+                "SELECT id, original_filename FROM images WHERE md5 = %s AND owner_id = %s ORDER BY id LIMIT 1",
+                (md5, owner_id),
             )
             duplicate = cur.fetchone()
             cur.execute(
@@ -1585,28 +1609,46 @@ def _multi_param(params: Any, name: str, limit: int, *, digits: bool = False) ->
     return values
 
 
-def _filter_options() -> dict[str, Any]:
+def _filter_options(owner_id: int | None = None) -> dict[str, Any]:
     """下拉筛选的可选值与显示文本，均来自现有数据。"""
     with db.get_db() as conn:
         with conn.cursor() as cur:
+            image_scope = " AND i.owner_id = %s" if owner_id is not None else ""
+            image_params = (owner_id,) if owner_id is not None else ()
             cur.execute(
-                "SELECT DISTINCT os_name FROM images WHERE os_name <> '' ORDER BY os_name"
+                f"SELECT DISTINCT i.os_name FROM images i WHERE i.os_name <> ''{image_scope} ORDER BY i.os_name",
+                image_params,
             )
             systems = [row["os_name"] for row in cur.fetchall()]
             cur.execute(
-                "SELECT DISTINCT architecture FROM images WHERE architecture <> '' ORDER BY architecture"
+                f"SELECT DISTINCT i.architecture FROM images i WHERE i.architecture <> ''{image_scope} ORDER BY i.architecture",
+                image_params,
             )
             archs = [row["architecture"] for row in cur.fetchall()]
             cur.execute(
-                """SELECT DISTINCT COALESCE(NULLIF(department, ''), '未填写') AS label
-                   FROM users ORDER BY label"""
+                """SELECT DISTINCT COALESCE(NULLIF(u.department, ''), '未填写') AS label
+                   FROM users u JOIN images i ON i.owner_id = u.id
+                   {scope} ORDER BY label""".format(
+                    scope="WHERE i.owner_id = %s" if owner_id is not None else ""
+                ),
+                image_params,
             )
             departments = [row["label"] for row in cur.fetchall()]
+            if owner_id is None:
+                cur.execute("SELECT id, name FROM storage_pools ORDER BY is_default DESC, id ASC")
+            else:
+                cur.execute(
+                    """SELECT DISTINCT p.id, p.name FROM storage_pools p
+                       JOIN images i ON i.pool_id = p.id
+                       WHERE i.owner_id = %s ORDER BY p.id ASC""",
+                    (owner_id,),
+                )
+            pool_rows = cur.fetchall()
     return {
         "systems": [{"value": v, "label": v} for v in systems],
         "archs": [{"value": v, "label": v} for v in archs],
         "departments": [{"value": v, "label": v} for v in departments],
-        "pools": [{"value": str(p.id), "label": p.name} for p in pools.list_pools()],
+        "pools": [{"value": str(row["id"]), "label": row["name"]} for row in pool_rows],
     }
 
 
